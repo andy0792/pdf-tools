@@ -4,8 +4,10 @@
 <head>
   <meta charset="UTF-8">
   <title>PDF/图片合并工具 - 安全、隐私、极简</title>
-  <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+  <script src="./lib/vue.global.prod.js"></script>
+  <script src="./lib/pdf-lib.min.js"></script>
+  <!-- <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script> -->
   <style>
     * {
       box-sizing: border-box;
@@ -300,9 +302,9 @@
 
 <body>
   <div id="app" class="card">
-    <h2 class="title">PDF/图片合并工具（Vue前端版）</h2>
+    <h2 class="title">PDF/图片合并工具</h2>
     <div class="safe-tip-box">
-      <div class="safe-title">安全、隐私、极简</div>
+      <div class="safe-title">安全 · 隐私 · 极简</div>
       <div class="safe-desc">你的文件从未离开你的电脑/手机，100%本地处理，更安全。支持PDF、JPG、PNG混合合并输出PDF。</div>
     </div>
     <div class="file-box" @click="$refs.fileInput.click()" @dragover.prevent @drop.prevent="handleDrop">
@@ -356,9 +358,25 @@
     </div>
   </div>
   <script>
-    const { createApp } = Vue
-    const { PDFDocument } = PDFLib
+    const {createApp} = Vue
+    const {PDFDocument} = PDFLib
     createApp({
+      /**
+       * 组件初始数据定义
+       * @property {Array<Object>} fileList - 待合并文件列表，每一项为文件对象
+       * @property {File} fileList[].file - 浏览器原始File对象
+       * @property {string} fileList[].name - 原始文件名
+       * @property {string} fileList[].sizeStr - 格式化后的文件大小文本
+       * @property {'pdf'|'image'} fileList[].type - 文件类型：pdf / image
+       * @property {Object|null} fileList[].pdfObj - pdf‑lib解析后的PDF文档对象，仅pdf类型有效
+       * @property {ArrayBuffer|null} fileList[].imgBytes - 图片二进制字节，仅image类型有效
+       * @property {'jpg'|'png'|null} fileList[].imgType - 图片格式，仅image类型有效
+       * @property {boolean} fileList[].valid - true文件解析正常；false解析失败不可参与合并
+       * @property {string} outFileName - 合并输出PDF文件名（不需要后缀）
+       * @property {string} logText - 运行日志HTML文本，黑色日志面板渲染
+       * @property {boolean} showModal - 合并完成弹窗开关
+       * @property {number} mergeCount - 本地累计合并次数，持久化存储localStorage
+       */
       data() {
         return {
           fileList: [], // {file,name,sizeStr,type:'pdf'|'image',pdfObj,imgBytes,imgType,valid}
@@ -369,30 +387,54 @@
         }
       },
       computed: {
+        /**
+         * 判断合并按钮是否可用
+         * @returns {boolean} true：存在文件并且全部文件解析有效，可以执行合并
+         */
         canMerge() {
           if (this.fileList.length === 0) return false
           return this.fileList.every(item => item.valid)
         }
       },
       mounted() {
+        /**
+         * 组件挂载回调：读取localStorage，恢复本地累计合并次数
+         */
         const stored = localStorage.getItem('pdfMergeCount')
         this.mergeCount = stored ? parseInt(stored, 10) : 0
       },
       methods: {
+        /**
+         * 文件字节数格式化，转换为易读 B / KB / MB 字符串
+         * @param {number} bytes - 文件原始字节数值
+         * @returns {string} 格式化后的大小文本
+         */
         formatFileSize(bytes) {
           if (bytes < 1024) return bytes + ' B';
           else if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(2) + ' KB';
           else return (bytes / 1024 / 1024).toFixed(2) + ' MB';
         },
+        /**
+         * 文件选择框change事件回调，获取选中文件数组，调用addFiles解析加入待合并列表
+         * @param {Event} e - input file change事件对象
+         */
         async handleSelectFile(e) {
           const files = Array.from(e.target.files)
           await this.addFiles(files)
           e.target.value = ''
         },
+        /**
+         * 文件拖拽投放drop事件回调，获取拖拽的文件数组，调用addFiles解析加入待合并列表
+         * @param {DragEvent} e - drop拖拽事件对象
+         */
         async handleDrop(e) {
           const files = Array.from(e.dataTransfer.files)
           await this.addFiles(files)
         },
+        /**
+         * 批量解析文件数组，区分PDF/JPG/PNG，解析失败标记valid=false，推入fileList列表
+         * @param {File[]} files - 浏览器File对象数组
+         */
         async addFiles(files) {
           for (const file of files) {
             const sizeStr = this.formatFileSize(file.size)
@@ -411,7 +453,7 @@
               if (lowerName.endsWith('.pdf')) {
                 item.type = 'pdf'
                 const buf = await file.arrayBuffer()
-                const pdf = await PDFDocument.load(buf, { ignoreEncryption: true })
+                const pdf = await PDFDocument.load(buf, {ignoreEncryption: true})
                 item.pdfObj = pdf
               } else if (lowerName.endsWith('.jpg') || lowerName.endsWith('.jpeg')) {
                 item.type = 'image'
@@ -431,15 +473,30 @@
             this.fileList.push(item)
           }
         },
+        /**
+         * 将待合并列表指定索引条目向上移动，交换数组位置，改变最终合并输出顺序
+         * @param {number} idx - 当前操作条目的数组索引
+         */
         moveUp(idx) {
           [this.fileList[idx - 1], this.fileList[idx]] = [this.fileList[idx], this.fileList[idx - 1]];
         },
+        /**
+         * 将待合并列表指定索引条目向下移动，交换数组位置，改变最终合并输出顺序
+         * @param {number} idx - 当前操作条目的数组索引
+         */
         moveDown(idx) {
           [this.fileList[idx], this.fileList[idx + 1]] = [this.fileList[idx + 1], this.fileList[idx]];
         },
+        /**
+         * 删除待合并列表中指定索引的条目
+         * @param {number} idx - 需要删除条目的数组索引
+         */
         delItem(idx) {
           this.fileList.splice(idx, 1)
         },
+        /**
+         * PDF/图片合并核心业务入口：循环载入PDF页面、嵌入图片生成A4页，输出合并PDF二进制，触发浏览器下载
+         */
         async mergePdf() {
           this.logText = '===== 开始合并 ====='
           if (this.fileList.length === 0) {
@@ -503,8 +560,13 @@
             this.logText += `<br /><span class="log-error">❌ 合并失败，存在不兼容文件，请更换重试。</span>`
           }
         },
+        /**
+         * 浏览器本地下载工具：接收PDF二进制，生成Blob，创建a标签触发保存，延时释放内存URL
+         * @param {Uint8Array} uint8 - PDF二进制字节数组
+         * @param {string} name - 完整输出文件名（带.pdf后缀）
+         */
         download(uint8, name) {
-          const blob = new Blob([uint8], { type: 'application/pdf' })
+          const blob = new Blob([uint8], {type: 'application/pdf'})
           const url = URL.createObjectURL(blob)
           const a = document.createElement('a')
           a.href = url
@@ -512,7 +574,7 @@
           a.click()
           setTimeout(() => {
             URL.revokeObjectURL(url)
-          }, 100)
+          }, 100)  // ✅ 延迟100ms再释放对象URL
         }
       }
     }).mount('#app')

@@ -4,8 +4,10 @@
 <head>
   <meta charset="UTF-8">
   <title>PDF分割工具 - 安全、隐私、极简</title>
-  <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+  <script src="./lib/vue.global.prod.js"></script>
+  <script src="./lib/pdf-lib.min.js"></script>
+  <!-- <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script> -->
   <style>
     * {
       box-sizing: border-box;
@@ -301,13 +303,13 @@
     </div>
   </div>
   <script>
-    const { createApp } = Vue
-    const { PDFDocument } = PDFLib
+    const {createApp} = Vue
+    const {PDFDocument} = PDFLib
     createApp({
       data() {
         return {
           pdfBytes: null,
-          fileInfo: { name: '' },
+          fileInfo: {name: ''},
           fileSizeStr: '',
           totalPages: 0,
           splitPoint: 3,
@@ -344,7 +346,7 @@
           try {
             const arrayBuf = await file.arrayBuffer()
             this.pdfBytes = new Uint8Array(arrayBuf)
-            const srcPdf = await PDFDocument.load(this.pdfBytes, { ignoreEncryption: true })
+            const srcPdf = await PDFDocument.load(this.pdfBytes, {ignoreEncryption: true})
             this.totalPages = srcPdf.getPageCount()
             this.logText += `<br />✅ 原始PDF总页数: ${this.totalPages}。`
             let pureName = file.name.replace(/\.pdf$/i, '')
@@ -366,7 +368,7 @@
             return
           }
           try {
-            const srcPdf = await PDFDocument.load(this.pdfBytes, { ignoreEncryption: true })
+            const srcPdf = await PDFDocument.load(this.pdfBytes, {ignoreEncryption: true})
             const total = srcPdf.getPageCount()
             let sp = this.splitPoint
             const fullName1 = `${this.outName1}.pdf`
@@ -407,7 +409,7 @@
           }
         },
         downloadFile(uint8Buf, fileName) {
-          const blob = new Blob([uint8Buf], { type: 'application/pdf' })
+          const blob = new Blob([uint8Buf], {type: 'application/pdf'})
           const url = URL.createObjectURL(blob)
           const a = document.createElement('a')
           a.href = url

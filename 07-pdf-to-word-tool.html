@@ -242,7 +242,7 @@
     <h2 class="title">PDF转Word工具（Vue残缺版，不支持图片格式PDF、扫描型PDF，标题等格式会丢失，仅提取纯文本）</h2>
     <!-- 安全隐私提示块 -->
     <div class="safe-tip-box">
-      <div class="safe-title">安全、隐私、极简</div>
+      <div class="safe-title">安全 · 隐私 · 极简</div>
       <div class="safe-desc">你的文件从未离开你的电脑/手机，100%本地处理，更安全。</div>
     </div>
     <div class="warn-yellow-box">
@@ -291,8 +291,8 @@
   </div>
 
   <script>
-    const { createApp } = Vue
-    const { Document, Packer, Paragraph, TextRun } = docx
+    const {createApp} = Vue
+    const {Document, Packer, Paragraph, TextRun} = docx
     // 设置pdfjs worker
     const pdfjsLib = window.pdfjsLib;
     pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
@@ -301,7 +301,7 @@
         return {
           pdfBytes: null,
           pdfBytesRaw: null,
-          fileInfo: { name: '' },
+          fileInfo: {name: ''},
           fileSizeStr: '',
           totalPages: 0,
           outDocxName: '转换文档',
@@ -335,7 +335,7 @@
             this.pdfBytesRaw = new Uint8Array(arrayBuf);
             this.pdfBytes = new Uint8Array(arrayBuf);
             // 拿页数，传入slice副本，防止污染原始buffer
-            const pdfDoc = await pdfjsLib.getDocument({ data: this.pdfBytes.slice(0) }).promise
+            const pdfDoc = await pdfjsLib.getDocument({data: this.pdfBytes.slice(0)}).promise
             this.totalPages = pdfDoc.numPages
             this.logText += `<br />✅ PDF加载成功，总页数: ${this.totalPages}。`
             let pureName = file.name.replace(/\.pdf$/i, '')
@@ -354,7 +354,7 @@
             return
           }
           try {
-            const pdfDoc = await pdfjsLib.getDocument({ data: this.pdfBytesRaw.slice(0) }).promise
+            const pdfDoc = await pdfjsLib.getDocument({data: this.pdfBytesRaw.slice(0)}).promise
             const paragraphsList = []
             for (let pageIdx = 1; pageIdx <= this.totalPages; pageIdx++) {
               this.logText += `<br />正在读取第 ${pageIdx} / ${this.totalPages} 页文本`
@@ -397,7 +397,7 @@
 
               // 页面结束，插入分页符（除最后一页）
               if (pageIdx < this.totalPages) {
-                paragraphsList.push(new Paragraph({ children: [new TextRun("")], pageBreak: true }))
+                paragraphsList.push(new Paragraph({children: [new TextRun("")], pageBreak: true}))
               }
               await page.cleanup();
             }

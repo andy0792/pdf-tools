@@ -294,7 +294,7 @@
     <div id="app" class="card">
         <h2 class="title">PDF 去除水印（Vue残缺版， 效果待改进）</h2>
         <div class="safe-tip-box">
-            <div class="safe-title">安全、隐私、极简</div>
+            <div class="safe-title">安全 · 隐私 · 极简</div>
             <div class="safe-desc">你的文件从未离开你的电脑/手机，100%本地处理，更安全。</div>
         </div>
         <div class="file-box" @click="$refs.fileInput.click()" @dragover.prevent @drop.prevent="handleDrop">
@@ -366,13 +366,13 @@
         </div>
     </div>
     <script>
-        const { createApp } = Vue
-        const { PDFDocument } = PDFLib
+        const {createApp} = Vue
+        const {PDFDocument} = PDFLib
         createApp({
             data() {
                 return {
                     pdfBytes: null,
-                    fileInfo: { name: '', sizeStr: '' },
+                    fileInfo: {name: '', sizeStr: ''},
                     outFileName: '去除水印后的文档',
                     logText: '',
                     showModal: false,
@@ -412,7 +412,7 @@
                     try {
                         const arrayBuf = await file.arrayBuffer()
                         this.pdfBytes = new Uint8Array(arrayBuf)
-                        await PDFDocument.load(this.pdfBytes, { ignoreEncryption: true })
+                        await PDFDocument.load(this.pdfBytes, {ignoreEncryption: true})
                         this.logText += '<br>文件加载成功，准备去除水印。'
                         this.outFileName = file.name.replace(/\.pdf$/i, '') + '_去水印版'
                     } catch (err) {
@@ -498,7 +498,7 @@
                     }
                 },
                 download(uint8Array, name) {
-                    const blob = new Blob([uint8Array], { type: 'application/pdf' })
+                    const blob = new Blob([uint8Array], {type: 'application/pdf'})
                     const url = URL.createObjectURL(blob)
                     const a = document.createElement('a')
                     a.href = url

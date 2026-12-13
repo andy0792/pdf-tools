@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>山塘居・Shantangju・文档工具箱 [DEV]</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: system-ui, "Microsoft Yahei", sans-serif;
+    }
+    body {
+      background: #edf2f7;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    /* 品牌区：标题 + Slogan + 一句话定位 */
+    .page-header {
+      padding: 16px 16px 8px;
+    }
+    .page-header h1 {
+      font-size: 22px;
+      color: #1a202c;
+      margin-bottom: 6px;
+    }
+    .page-header h1 .en-brand {
+      font-size: 14px;
+      color: #718096;
+      font-weight: normal;
+      margin-left: 8px;
+    }
+    /* DEV 徽标：仅开发版显示，弱化不抢品牌 */
+    .env-badge {
+      margin-left: 8px;
+      font-size: 11px;
+      color: #b7791f;
+      letter-spacing: 0.5px;
+      vertical-align: 2px;
+    }
+    /* Slogan：小米橙 #ff6700 加粗，页面上唯一的暖色强调 */
+    .desc-tip {
+      font-size: 15px;
+      font-weight: 600;
+      color: #ff6700;
+    }
+    /* 一句话定位：功能范围 + 即开即用，弱于 Slogan 的次级说明 */
+    .position-tip {
+      margin-top: 6px;
+      font-size: 13px;
+      color: #718096;
+      line-height: 1.7;
+    }
+    /* Tab 容器，可横向滚动 */
+    .tab-scroll-wrap {
+      padding: 0 16px;
+      overflow-x: auto;
+    }
+    .tab-scroll-wrap::-webkit-scrollbar {
+      height: 4px;
+    }
+    .tab-scroll-wrap::-webkit-scrollbar-thumb {
+      background: #cbd5e0;
+      border-radius: 2px;
+    }
+    .tab-bar {
+      display: flex;
+      gap: 4px;
+      border-bottom: 1px solid #cbd5e0;
+    }
+    .tab-item {
+      border: 1px solid #cbd5e0;
+      border-bottom: none;
+      background: #e2e8f0;
+      border-top-left-radius: 8px;
+      border-top-right-radius: 8px;
+      padding: 10px 20px;
+      cursor: pointer;
+      font-size: 15px;
+      white-space: nowrap;
+      transition: 0.2s;
+      margin-bottom: -1px;
+    }
+    .tab-item:hover {
+      background: #cbd5e0;
+    }
+    /* 实验性功能：文字弱化，不另加底色 */
+    .tab-item.exp {
+      color: #a0aec0;
+    }
+    .tab-item.exp.active {
+      color: #2b6cb0;
+    }
+    .tab-item.active {
+      background: #ffffff;
+      color: #2b6cb0;
+      font-weight: 500;
+    }
+    /* iframe 区域 */
+    .iframe-wrap {
+      flex: 1;
+      min-height: 0;
+      padding: 0 0 10px;
+    }
+    .iframe-panel {
+      width: 100%;
+      height: 100%;
+      border: none;
+      background: #fff;
+    }
+    /* 全局底部 footer，所有 Tab 共用 */
+    .footer {
+      flex-shrink: 0;
+      padding: 10px 16px 14px;
+      border-top: 1px solid #cbd5e0;
+      text-align: center;
+    }
+    .footer a {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: #6b7280;
+      text-decoration: none;
+    }
+    .footer svg {
+      fill: #6b7280;
+    }
+    .footer a:hover {
+      color: #2563eb;
+    }
+    .footer a:hover svg {
+      fill: #2563eb;
+    }
+    /* footer 单行：品牌、GitHub 图标、About 作为一个整体居中排列 */
+    .footer-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+    }
+    .footer-brand {
+      font-size: 12px;
+      color: #9ca3af;
+    }
+    .footer-year {
+      color: #b3bcc9;
+      margin-left: 2px;
+    }
+    /* About 折叠面板：置于图标行上方，靠 max-height 向上伸缩，默认收起 */
+    .about-panel {
+      max-width: 660px;
+      margin: 0 auto;
+      max-height: 0;
+      opacity: 0;
+      overflow: hidden;
+      text-align: left;
+      transition: max-height 0.28s ease, opacity 0.22s ease;
+    }
+    .about-panel.open {
+      max-height: 620px;
+      opacity: 1;
+    }
+    .about-inner {
+      padding: 6px 0 14px;
+      border-bottom: 1px solid #e2e8f0;
+      margin-bottom: 10px;
+    }
+    .about-item {
+      margin-bottom: 12px;
+    }
+    .about-item:last-child {
+      margin-bottom: 0;
+    }
+    .about-item h3 {
+      font-size: 13px;
+      color: #2d3748;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+    .about-item p {
+      font-size: 13px;
+      color: #4a5568;
+      line-height: 1.75;
+    }
+    .repo-link {
+      color: #2b6cb0;
+      text-decoration: none;
+      border-bottom: 1px solid #bee3f8;
+    }
+    .repo-link:hover {
+      border-bottom-color: #2b6cb0;
+    }
+    .about-item p + p {
+      margin-top: 4px;
+    }
+    .nowrap {
+      white-space: nowrap;
+    }
+    .qr-wrap {
+      margin-top: 6px;
+      width: 132px;
+    }
+    .qr-img {
+      width: 132px;
+      height: 132px;
+      display: block;
+      border: 1px solid #e2e8f0;
+      border-radius: 4px;
+      object-fit: cover;
+    }
+    .qr-empty {
+      display: none;
+      width: 132px;
+      height: 132px;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      border: 1px dashed #cbd5e0;
+      border-radius: 4px;
+      color: #a0aec0;
+      font-size: 11px;
+      line-height: 1.6;
+    }
+    .qr-tip {
+      margin-top: 4px;
+      font-size: 11px;
+      color: #a0aec0;
+    }
+    .about-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 0;
+      border: none;
+      background: none;
+      color: #6b7280;
+      font-size: 12px;
+      line-height: 1;
+      cursor: pointer;
+    }
+    .about-toggle:hover {
+      color: #2563eb;
+    }
+    .caret {
+      display: inline-block;
+      font-style: normal;
+      transition: transform 0.22s ease;
+    }
+    .about-toggle.open .caret {
+      transform: rotate(180deg);
+    }
+  </style>
+</head>
+<body>
+  <div class="page-header">
+    <h1>山塘居<span class="en-brand">・Shantangju</span><span class="env-badge">DEV</span></h1>
+    <div class="desc-tip">文件留在本机，本地运算，保障文档安全</div>
+    <div class="position-tip">把 PDF、发票、合同台账、项目开票汇总这些零碎活，收进「山塘居」里，点开就用，全程不联网。</div>
+  </div>
+  <div class="tab-scroll-wrap">
+    <div class="tab-bar">
+      <button class="tab-item active" data-src="01-pdf-split-tool.html">PDF分割</button>
+      <button class="tab-item" data-src="02-pdf-merge-tool.html">PDF合并(支持图片)</button>
+      <button class="tab-item" data-src="03-invoice-red-letter-sorter.html">发票红冲分拣</button>
+      <button class="tab-item" data-src="04-pdf-contract-ledger-gen.html">生成合同台账</button>
+      <button class="tab-item" data-src="05-pdf-invoice-stat-tool.html">项目(开票)情况汇总</button>
+      <button class="tab-item" data-src="06-red-letter-invoice-sort-rename.html">发票红冲分拣与重命名</button>
+      <button class="tab-item exp" data-src="07-pdf-to-word-tool.html">PDF转Word</button>
+      <button class="tab-item exp" data-src="08-pdf-compress-tool.html">PDF压缩瘦身</button>
+      <button class="tab-item exp" data-src="09-pdf-remove-watermark-tool.html">PDF去水印</button>
+      <button class="tab-item exp" data-src="10-id-photo-tool.html">一寸证件照</button>
+    </div>
+  </div>
+  <div class="iframe-wrap">
+    <iframe id="toolIframe" class="iframe-panel" src="01-pdf-split-tool.html"></iframe>
+  </div>
+  <!-- 共用底部：About 折叠面板 + GitHub 入口 + 品牌落款，全部 Tab 共享 -->
+  <div class="footer">
+    <div class="about-panel" id="aboutPanel" aria-hidden="true">
+      <div class="about-inner">
+        <div class="about-item">
+          <h3>「山塘居」名字由来</h3>
+          <p>山塘居，取自童年乡间的夏日。</p>
+          <p>塘边小屋，盛夏六月，拆门板作浮板，漂在荷塘之间。荷叶环绕，荷风漫上来，是年少最轻快的一段时光。</p>
+        </div>
+        <div class="about-item">
+          <h3>项目介绍</h3>
+          <p>全套离线网页工具集，包含 PDF 处理、照片转 PDF、红冲发票识别分拣、合同台账、开票汇总等财审辅助功能。所有文件、运算全部在本机浏览器执行，不上传服务器（为了安全）。</p>
+          <p>适用：工程财审、进项发票统计、合同归档、合同扫描件管理、建安与设备采购台账、收入分税率测算。</p>
+          <p>github repo：<a class="repo-link" href="https://github.com/andy0792" target="_blank" rel="noopener noreferrer">https://github.com/andy0792</a></p>
+        </div>
+        <div class="about-item">
+          <h3>怎么用</h3>
+          <p>全部文件放在同一目录，双击 index.html，点击上方标签切换工具。选择文件后就地处理，结果直接保存到本机。</p>
+        </div>
+        <div class="about-item">
+          <h3>微信公众号</h3>
+          <div class="qr-wrap">
+            <img class="qr-img" src="qrcode.png" alt="山塘居 微信公众号二维码" onerror="this.style.display='none';this.parentNode.querySelector('.qr-empty').style.display='flex'">
+            <div class="qr-empty"><span>二维码待放入<br>同级目录 qrcode.png</span></div>
+          </div>
+          <div class="qr-tip">扫码关注，功能更新同步在此</div>
+        </div>
+      </div>
+    </div>
+    <div class="footer-row">
+      <span class="footer-brand">山塘居・Shantangju <span class="footer-year">2026</span></span>
+      <a class="footer-github" href="https://github.com/andy0792" target="_blank" rel="noopener noreferrer" aria-label="GitHub">
+        <svg height="20" width="20" viewBox="0 0 16 16">
+          <path
+            d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z">
+          </path>
+        </svg>
+      </a>
+      <button type="button" class="about-toggle" id="aboutToggle" aria-expanded="false" aria-controls="aboutPanel">About<i class="caret">▾</i></button>
+    </div>
+  </div>
+  <script>
+    /**
+     * 山塘居(Shantangju) 壳层页【开发调试版 index-dev.html / 壳层 v05-dev】
+     * @description Tab 切换控制器：iframe 装载子工具页，全部本地运行，不上传文件
+     * @returns {void}
+     */
+    const tabs = document.querySelectorAll(".tab-item");
+    const iframe = document.getElementById("toolIframe");
+    tabs.forEach(t => {
+      t.onclick = () => {
+        tabs.forEach(x => x.classList.remove("active"));
+        t.classList.add("active");
+        iframe.src = t.dataset.src;
+      }
+    })
+
+    /**
+     * About 折叠面板控制器：向上展开、默认收起，箭头同步翻转
+     * @description 面板 max-height 0 → 620px，footer 增高时整体向上顶起，完成向上伸缩
+     * @returns {void}
+     */
+    const aboutToggle = document.getElementById("aboutToggle");
+    const aboutPanel = document.getElementById("aboutPanel");
+    aboutToggle.onclick = () => {
+      const isOpen = aboutPanel.classList.toggle("open");
+      aboutToggle.classList.toggle("open", isOpen);
+      aboutToggle.setAttribute("aria-expanded", isOpen ? "true" : "false");
+      aboutPanel.setAttribute("aria-hidden", isOpen ? "false" : "true");
+    };
+  </script>
+</body>
+</html>

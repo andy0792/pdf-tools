@@ -1,0 +1,1080 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>高考一分一段 · 纺锤图生成器</title>
+    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+            background: #0f1117;
+            color: #e0e0e0;
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        .header {
+            text-align: center;
+            padding: 30px 0 20px;
+            border-bottom: 1px solid #2a2d37;
+            margin-bottom: 24px;
+        }
+
+        .header h1 {
+            font-size: 24px;
+            color: #ffffff;
+            margin-bottom: 8px;
+            letter-spacing: 1px;
+        }
+
+        .header p {
+            font-size: 13px;
+            color: #888;
+        }
+
+        .controls {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-bottom: 24px;
+        }
+
+        @media (max-width: 768px) {
+            .controls {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .control-panel {
+            background: #1a1d27;
+            border: 1px solid #2a2d37;
+            border-radius: 12px;
+            padding: 20px;
+        }
+
+        .control-panel h3 {
+            font-size: 14px;
+            color: #aaa;
+            margin-bottom: 12px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .file-upload {
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            border: 2px dashed #3a3d47;
+            border-radius: 8px;
+            padding: 30px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .file-upload:hover {
+            border-color: #4F81BD;
+            background: rgba(79, 129, 189, 0.05);
+        }
+
+        .file-upload input[type="file"] {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            opacity: 0;
+            cursor: pointer;
+        }
+
+        .upload-icon {
+            font-size: 32px;
+            margin-bottom: 10px;
+        }
+
+        .upload-text {
+            font-size: 13px;
+            color: #888;
+            text-align: center;
+        }
+
+        .upload-text span {
+            color: #4F81BD;
+            font-weight: 600;
+        }
+
+        .file-name {
+            margin-top: 8px;
+            font-size: 12px;
+            color: #59A14F;
+        }
+
+        .slider-group {
+            margin-bottom: 16px;
+        }
+
+        .slider-group:last-child {
+            margin-bottom: 0;
+        }
+
+        .slider-label {
+            display: flex;
+            justify-content: space-between;
+            align-size: 13px;
+            color: #aaa;
+            margin-bottom: 6px;
+        }
+
+        .slider-label .value {
+            color: #4F81BD;
+            font-weight: 600;
+        }
+
+        input[type="range"] {
+            -webkit-appearance: none;
+            width: 100%;
+            height: 6px;
+            border-radius: 3px;
+            background: #2a2d37;
+            outline: none;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #4F81BD;
+            cursor: pointer;
+            border: 2px solid #fff;
+        }
+
+        input[type="range"]::-moz-range-thumb {
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #4F81BD;
+            cursor: pointer;
+            border: 2px solid #fff;
+        }
+
+        .checkbox-group {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+
+        .checkbox-group input[type="checkbox"] {
+            width: 16px;
+            height: 16px;
+            accent-color: #4F81BD;
+        }
+
+        .checkbox-group label {
+            font-size: 13px;
+            color: #aaa;
+            cursor: pointer;
+        }
+
+        .data-preview {
+            background: #1a1d27;
+            border: 1px solid #2a2d37;
+            border-radius: 12px;
+            padding: 16px;
+            margin-bottom: 24px;
+            max-height: 200px;
+            overflow: auto;
+        }
+
+        .data-preview h3 {
+            font-size: 14px;
+            color: #aaa;
+            margin-bottom: 10px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .data-preview table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 12px;
+        }
+
+        .data-preview th {
+            background: #2a2d37;
+            color: #fff;
+            padding: 8px 12px;
+            text-align: center;
+            position: sticky;
+            top: 0;
+        }
+
+        .data-preview td {
+            padding: 6px 12px;
+            text-align: center;
+            border-bottom: 1px solid #2a2d37;
+            color: #ccc;
+        }
+
+        .data-preview tr:hover td {
+            background: rgba(79, 129, 189, 0.1);
+        }
+
+        .chart-container {
+            background: #1a1d27;
+            border: 1px solid #2a2d37;
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 24px;
+        }
+
+        .chart-container h3 {
+            font-size: 14px;
+            color: #aaa;
+            margin-bottom: 12px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        #chart {
+            width: 100%;
+            height: 700px;
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+
+        @media (max-width: 768px) {
+            .stats {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+
+        .stat-card {
+            background: #1a1d27;
+            border: 1px solid #2a2d37;
+            border-radius: 10px;
+            padding: 16px;
+            text-align: center;
+        }
+
+        .stat-card .label {
+            font-size: 11px;
+            color: #888;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 6px;
+        }
+
+        .stat-card .value {
+            font-size: 22px;
+            font-weight: 700;
+        }
+
+        .stat-card.physics .value {
+            color: #4F81BD;
+        }
+
+        .stat-card.history .value {
+            color: #C0504D;
+        }
+
+        .stat-card.highlight .value {
+            color: #59A14F;
+        }
+
+        .stat-card.warning .value {
+            color: #E67E22;
+        }
+
+        .placeholder {
+            text-align: center;
+            padding: 60px 20px;
+            color: #555;
+        }
+
+        .placeholder .icon {
+            font-size: 48px;
+            margin-bottom: 16px;
+        }
+
+        .placeholder p {
+            font-size: 14px;
+        }
+
+        .instructions {
+            background: #1a1d27;
+            border: 1px solid #2a2d37;
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 24px;
+        }
+
+        .instructions h3 {
+            font-size: 14px;
+            color: #aaa;
+            margin-bottom: 12px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .instructions ol {
+            padding-left: 20px;
+            font-size: 13px;
+            color: #888;
+            line-height: 1.8;
+        }
+
+        .instructions li {
+            margin-bottom: 4px;
+        }
+
+        .instructions code {
+            background: #2a2d37;
+            color: #4F81BD;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-size: 12px;
+        }
+
+        .hidden {
+            display: none;
+        }
+
+        .btn {
+            display: inline-block;
+            padding: 8px 16px;
+            background: #4F81BD;
+            color: #fff;
+            border: none;
+            border-radius: 6px;
+            font-size: 13px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .btn:hover {
+            background: #3a6faa;
+        }
+
+        .btn-outline {
+            background: transparent;
+            border: 1px solid #4F81BD;
+            color: #4F81BD;
+        }
+
+        .btn-outline:hover {
+            background: rgba(79, 129, 189, 0.1);
+        }
+
+        .btn-group {
+            display: flex;
+            gap: 8px;
+            margin-top: 12px;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📊 高考一分一段 · 纺锤图生成器</h1>
+            <p>上传 Excel 数据，拖动滑块，实时生成平滑的人口金字塔图</p>
+        </div>
+
+        <div class="controls">
+            <div class="control-panel">
+                <h3>📁 数据上传</h3>
+                <div class="file-upload" id="dropZone">
+                    <input type="file" id="fileInput" accept=".xlsx,.xls,.csv">
+                    <div class="upload-icon">📤</div>
+                    <div class="upload-text">
+                        点击或拖拽上传 Excel / CSV 文件<br>
+                        <span>支持 .xlsx, .xls, .csv 格式</span>
+                    </div>
+                    <div class="file-name" id="fileName"></div>
+                </div>
+                <div class="btn-group">
+                    <button class="btn" id="loadDemoBtn">加载示例数据</button>
+                    <button class="btn btn-outline" id="downloadTemplateBtn">下载模板</button>
+                </div>
+            </div>
+
+            <div class="control-panel">
+                <h3>⚙️ 图表设置</h3>
+                <div class="slider-group">
+                    <div class="slider-label">
+                        <span>平滑窗口大小</span>
+                        <span class="value" id="smoothValue">5</span>
+                    </div>
+                    <input type="range" id="smoothSlider" min="1" max="15" value="5" step="1">
+                </div>
+                <div class="slider-group">
+                    <div class="slider-label">
+                        <span>物理类透明度</span>
+                        <span class="value" id="physicsAlphaValue">0.7</span>
+                    </div>
+                    <input type="range" id="physicsAlphaSlider" min="0.2" max="1" value="0.7" step="0.1">
+                </div>
+                <div class="slider-group">
+                    <div class="slider-label">
+                        <span>历史类透明度</span>
+                        <span class="value" id="historyAlphaValue">0.7</span>
+                    </div>
+                    <input type="range" id="historyAlphaSlider" min="0.2" max="1" value="0.7" step="0.1">
+                </div>
+                <div class="slider-group">
+                    <div class="slider-label">
+                        <span>图表高度 (px)</span>
+                        <span class="value" id="heightValue">700</span>
+                    </div>
+                    <input type="range" id="heightSlider" min="400" max="1200" value="700" step="50">
+                </div>
+                <div class="checkbox-group">
+                    <input type="checkbox" id="showLines" checked>
+                    <label for="showLines">显示分数线标注</label>
+                </div>
+                <div class="checkbox-group">
+                    <input type="checkbox" id="showGrid" checked>
+                    <label for="showGrid">显示网格线</label>
+                </div>
+            </div>
+        </div>
+
+        <div class="data-preview hidden" id="dataPreview">
+            <h3>📋 数据预览</h3>
+            <div style="overflow-x: auto;">
+                <table id="dataTable">
+                    <thead>
+                        <tr>
+                            <th>分数</th>
+                            <th>物理类人数</th>
+                            <th>历史类人数</th>
+                        </tr>
+                    </thead>
+                    <tbody id="dataTableBody"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="stats hidden" id="statsPanel">
+            <div class="stat-card physics">
+                <div class="label">物理类峰值人数</div>
+                <div class="value" id="physicsPeak">-</div>
+            </div>
+            <div class="stat-card history">
+                <div class="label">历史类峰值人数</div>
+                <div class="value" id="historyPeak">-</div>
+            </div>
+            <div class="stat-card highlight">
+                <div class="label">物理类总分段人数</div>
+                <div class="value" id="physicsTotal">-</div>
+            </div>
+            <div class="stat-card warning">
+                <div class="label">历史类总分段人数</div>
+                <div class="value" id="historyTotal">-</div>
+            </div>
+        </div>
+
+        <div class="chart-container hidden" id="chartContainer">
+            <h3>📈 2026年江西省高考一分一段分布图</h3>
+            <div id="chart"></div>
+        </div>
+
+        <div class="placeholder" id="placeholder">
+            <div class="icon">📊</div>
+            <p>请上传 Excel 文件或点击"加载示例数据"开始</p>
+        </div>
+
+        <div class="instructions" id="instructions">
+            <h3>📝 使用说明</h3>
+            <ol>
+                <li>准备 Excel 文件，包含三列：<code>分数</code>、<code>物理类人数</code>、<code>历史类人数</code></li>
+                <li>上传文件后，系统自动识别数据并生成纺锤图</li>
+                <li>拖动"平滑窗口大小"滑块调整曲线圆滑度（1=原始阶梯，15=极度平滑）</li>
+                <li>可调整透明度、图表高度等参数</li>
+                <li>点击"下载模板"获取标准数据格式</li>
+            </ol>
+        </div>
+    </div>
+
+    <script>
+        // ===== 全局状态 =====
+        let physicsData = [];
+        let historyData = [];
+        let scores = [];
+        let currentSmooth = 5;
+
+        // ===== 移动平均平滑函数 =====
+        function smoothArray(arr, kernelSize) {
+            if (kernelSize <= 1) return arr.slice();
+            const result = arr.slice();
+            const half = Math.floor(kernelSize / 2);
+            const n = arr.length;
+            for (let i = 0; i < n; i++) {
+                let sum = 0, count = 0;
+                for (let j = Math.max(0, i - half); j <= Math.min(n - 1, i + half); j++) {
+                    sum += arr[j];
+                    count++;
+                }
+                result[i] = sum / count;
+            }
+            return result;
+        }
+
+        // ===== 读取Excel文件 =====
+        function handleFile(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            document.getElementById('fileName').textContent = '已选择: ' + file.name;
+
+            const reader = new FileReader();
+            reader.onload = function (e) {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, {type: 'array'});
+                    const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+                    const jsonData = XLSX.utils.sheet_to_json(firstSheet, {header: 1});
+
+                    parseData(jsonData);
+                } catch (err) {
+                    alert('文件解析失败: ' + err.message);
+                }
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        // ===== 解析数据 =====
+        function parseData(rows) {
+            scores = [];
+            physicsData = [];
+            historyData = [];
+
+            // 跳过标题行，自动识别列
+            for (let i = 1; i < rows.length; i++) {
+                const row = rows[i];
+                if (!row || row.length < 2) continue;
+
+                const score = parseInt(row[0]);
+                if (isNaN(score)) continue;
+
+                // 尝试自动识别物理类和历史类列
+                let physics = 0, history = 0;
+                if (row.length >= 3) {
+                    physics = parseInt(row[1]) || 0;
+                    history = parseInt(row[2]) || 0;
+                } else {
+                    // 只有一列数据，当作物理类
+                    physics = parseInt(row[1]) || parseInt(row[0]) || 0;
+                }
+
+                if (!isNaN(physics) && !isNaN(history)) {
+                    scores.push(score);
+                    physicsData.push(physics);
+                    historyData.push(history);
+                }
+            }
+
+            // 按分数排序
+            const combined = scores.map((s, i) => ({s, p: physicsData[i], h: historyData[i]}));
+            combined.sort((a, b) => b.s - a.s); // 高分在前
+            scores = combined.map(x => x.s);
+            physicsData = combined.map(x => x.p);
+            historyData = combined.map(x => x.h);
+
+            if (scores.length === 0) {
+                alert('未能识别有效数据，请检查文件格式');
+                return;
+            }
+
+            updateStats();
+            renderChart();
+            renderDataTable();
+            showResults();
+        }
+
+        // ===== 统计信息 =====
+        function updateStats() {
+            const pMax = Math.max(...physicsData);
+            const hMax = Math.max(...historyData);
+            const pTotal = physicsData.reduce((a, b) => a + b, 0);
+            const hTotal = historyData.reduce((a, b) => a + b, 0);
+
+            document.getElementById('physicsPeak').textContent = pMax.toLocaleString();
+            document.getElementById('historyPeak').textContent = hMax.toLocaleString();
+            document.getElementById('physicsTotal').textContent = pTotal.toLocaleString();
+            document.getElementById('historyTotal').textContent = hTotal.toLocaleString();
+        }
+
+        // ===== 渲染数据表格 =====
+        function renderDataTable() {
+            const tbody = document.getElementById('dataTableBody');
+            tbody.innerHTML = '';
+            const maxRows = 50; // 最多显示50行
+            for (let i = 0; i < Math.min(scores.length, maxRows); i++) {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>${scores[i]}</td>
+                    <td>${physicsData[i].toLocaleString()}</td>
+                    <td>${historyData[i].toLocaleString()}</td>
+                `;
+                tbody.appendChild(tr);
+            }
+            if (scores.length > maxRows) {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `<td colspan="3" style="color:#888;">... 共 ${scores.length} 行数据，仅显示前 ${maxRows} 行</td>`;
+                tbody.appendChild(tr);
+            }
+        }
+
+        // ===== 渲染图表 =====
+        function renderChart() {
+            const smooth = currentSmooth;
+            const pAlpha = parseFloat(document.getElementById('physicsAlphaSlider').value);
+            const hAlpha = parseFloat(document.getElementById('historyAlphaSlider').value);
+            const chartHeight = parseInt(document.getElementById('heightSlider').value);
+            const showLines = document.getElementById('showLines').checked;
+            const showGrid = document.getElementById('showGrid').checked;
+
+            // 平滑处理
+            const pSmooth = smoothArray(physicsData, smooth);
+            const hSmooth = smoothArray(historyData, smooth);
+
+            // 反转数据（让高分在上）
+            const pReversed = [...physicsData].reverse();
+            const hReversed = [...historyData].reverse();
+            const pSmoothReversed = [...pSmooth].reverse();
+            const hSmoothReversed = [...hSmooth].reverse();
+            const scoresReversed = [...scores].reverse();
+
+            // 物理类（右侧，蓝色）
+            const physicsTrace = {
+                y: scoresReversed,
+                x: pSmoothReversed,
+                type: 'scatter',
+                mode: 'none',
+                fill: 'tozerotx',
+                fillcolor: 'rgba(79, 129, 189, ' + pAlpha + ')',
+                line: {color: 'rgba(79, 129, 189, ' + Math.min(pAlpha + 0.2, 1) + ')'},
+                line: {width: 1.5},
+                name: '物理类',
+                hovertemplate: '分数: %{y}<br>人数: %{x:.0f}<extra></extra>'
+            };
+
+            // 历史类（左侧，红色，取负值）
+            const historyTrace = {
+                y: scoresReversed,
+                x: hSmoothReversed.map(v => -v),
+                type: 'scatter',
+                mode: 'none',
+                fill: 'tozerotx',
+                fillcolor: 'rgba(192, 80, 77, ' + hAlpha + ')',
+                line: {color: 'rgba(192, 80, 77, ' + Math.min(hAlpha + 0.2, 1) + ')'},
+                line: {width: 1.5},
+                name: '历史类',
+                hovertemplate: '分数: %{y}<br>人数: %{x:.0f}<extra></extra>'
+            };
+
+            const traces = [physicsTrace, historyTrace];
+
+            // 分数线标注
+            if (showLines) {
+                const lines = [
+                    {score: 505, label: '物理特招线 505', color: '#2E7D32'},
+                    {score: 412, label: '物理本科线 412', color: '#E67E22'},
+                    {score: 535, label: '历史特招线 535', color: '#2E7D32'},
+                    {score: 479, label: '历史本科线 479', color: '#E67E22'},
+                ];
+
+                lines.forEach(line => {
+                    if (scores.includes(line.score)) {
+                        // 物理类标注（右侧）
+                        if (line.score <= 505 || line.score >= 412) {
+                            traces.push({
+                                y: [line.score, line.score],
+                                x: [0, 300],
+                                type: 'scatter',
+                                mode: 'lines',
+                                line: {color: line.color, width: 1.5, dash: 'dash'},
+                                name: line.label,
+                                showlegend: false
+                            });
+                        }
+                        // 历史类标注（左侧）
+                        traces.push({
+                            y: [line.score, line.score],
+                            x: [0, -300],
+                            type: 'scatter',
+                            mode: 'lines',
+                            line: {color: line.color, width: 1.5, dash: 'dash'},
+                            name: line.label,
+                            showlegend: false
+                        });
+                        // 标注文字
+                        traces.push({
+                            y: [line.score],
+                            x: [320],
+                            type: 'scatter',
+                            mode: 'text',
+                            text: [line.label],
+                            textposition: 'middle left',
+                            textfont: {color: line.color, size: 9},
+                            showlegend: false
+                        });
+                    }
+                });
+            }
+
+            // 计算X轴范围
+            const maxVal = Math.max(...pSmooth, ...hSmooth) * 1.15;
+
+            const layout = {
+                title: {
+                    text: '2026年江西省高考一分一段分布图',
+                    font: {size: 16, color: '#ffffff'},
+                    y: 0.98
+                },
+                yaxis: {
+                    title: {text: '分数', font: {size: 12, color: '#aaa'}},
+                    range: [Math.min(...scores) - 10, Math.max(...scores) + 10],
+                    tickfont: {size: 10, color: '#aaa'},
+                    ticklen: 5,
+                    tickcolor: '#555',
+                    zeroline: false,
+                    gridcolor: showGrid ? 'rgba(100,100,100,0.3)' : 'rgba(0,0,0,0)'
+                },
+                xaxis: {
+                    title: {text: '人数', font: {size: 12, color: '#aaa'}},
+                    range: [-maxVal, maxVal],
+                    tickfont: {size: 10, color: '#aaa'},
+                    ticklen: 5,
+                    tickcolor: '#555',
+                    gridcolor: showGrid ? 'rgba(100,100,100,0.2)' : 'rgba(0,0,0,0)',
+                    zeroline: true,
+                    zerolinecolor: '#fff',
+                    zerolinewidth: 1.5
+                },
+                showlegend: true,
+                legend: {
+                    orientation: 'h',
+                    y: -0.1,
+                    x: 0.5,
+                    xanchor: 'center',
+                    font: {size: 11, color: '#aaa'}
+                },
+                paper_bgcolor: '#1a1d27',
+                plot_bgcolor: '#1a1d27',
+                font: {color: '#e0e0e0'},
+                margin: {l: 60, r: 60, t: 60, b: 60}
+            };
+
+            const config = {
+                responsive: true,
+                displayModeBar: true,
+                modeBarButtonsToRemove: ['lasso2d', 'select2d'],
+                displaylogo: false
+            };
+
+            Plotly.newPlot('chart', traces, layout, config);
+
+            // 设置图表高度
+            document.getElementById('chart').style.height = chartHeight + 'px';
+        }
+
+        // ===== 显示结果区域 =====
+        function showResults() {
+            document.getElementById('placeholder').classList.add('hidden');
+            document.getElementById('dataPreview').classList.remove('hidden');
+            document.getElementById('statsPanel').classList.remove('hidden');
+            document.getElementById('chartContainer').classList.remove('hidden');
+        }
+
+        // ===== 加载示例数据 =====
+        function loadDemoData() {
+            // 模拟2026年江西省高考一分一段数据（基于之前对话中的关键数据点）
+            scores = [];
+            physicsData = [];
+            historyData = [];
+
+            // 物理类：均值约490，标准差约80，峰值约1050
+            // 历史类：均值约470，标准差约60，峰值约586
+            const meanP = 490, stdP = 80;
+            const meanH = 470, stdH = 60;
+
+            for (let s = 400; s <= 700; s++) {
+                scores.push(s);
+                const p = Math.round(1200 * Math.exp(-Math.pow(s - meanP, 2) / (2 * stdP * stdP)));
+                const h = Math.round(600 * Math.exp(-Math.pow(s - meanH, 2) / (2 * stdH * stdH)));
+                // 添加一些随机波动让它更真实
+                physicsData.push(Math.max(0, p + Math.round(Math.random() * 20 - 10)));
+                historyData.push(Math.max(0, h + Math.round(Math.random() * 12 - 6)));
+            }
+
+            updateStats();
+            renderChart();
+            renderDataTable();
+            showResults();
+            document.getElementById('fileName').textContent = '示例数据（已加载）';
+        }
+
+        // ===== 下载模板 =====
+        function downloadTemplate() {
+            const ws = XLSX.utils.aoa_to_sheet([
+                ['分数', '物理类人数', '历史类人数'],
+                [700, 15, 3],
+                [699, 18, 4],
+                [698, 22, 5],
+                [697, 28, 6],
+                [696, 35, 8],
+                [695, 42, 10],
+                [694, 50, 12],
+                [693, 60, 14],
+                [692, 72, 17],
+                [691, 85, 20],
+                [690, 100, 24],
+                [689, 118, 28],
+                [688, 138, 33],
+                [687, 160, 38],
+                [686, 185, 44],
+                [685, 212, 50],
+                [684, 242, 57],
+                [683, 274, 64],
+                [682, 308, 72],
+                [681, 344, 80],
+                [680, 382, 89],
+                [679, 422, 98],
+                [678, 464, 108],
+                [677, 508, 118],
+                [676, 554, 129],
+                [675, 600, 140],
+                [674, 648, 151],
+                [673, 696, 162],
+                [672, 744, 173],
+                [671, 792, 184],
+                [670, 838, 194],
+                [669, 882, 204],
+                [668, 924, 213],
+                [667, 962, 221],
+                [666, 996, 228],
+                [665, 1024, 233],
+                [664, 1046, 236],
+                [663, 1060, 237],
+                [662, 1066, 236],
+                [661, 1064, 233],
+                [660, 1054, 228],
+                [659, 1036, 221],
+                [658, 1010, 212],
+                [657, 978, 201],
+                [656, 938, 189],
+                [655, 892, 176],
+                [654, 840, 162],
+                [653, 782, 147],
+                [652, 720, 132],
+                [651, 654, 116],
+                [650, 584, 100],
+                [649, 512, 85],
+                [648, 440, 71],
+                [647, 370, 58],
+                [646, 304, 47],
+                [645, 242, 37],
+                [644, 186, 29],
+                [643, 138, 22],
+                [642, 98, 16],
+                [641, 68, 12],
+                [640, 46, 8],
+                [639, 30, 6],
+                [638, 20, 4],
+                [637, 13, 3],
+                [636, 8, 2],
+                [635, 5, 1],
+                [500, 850, 420],
+                [499, 862, 432],
+                [498, 874, 444],
+                [497, 884, 454],
+                [496, 892, 462],
+                [495, 898, 468],
+                [494, 902, 472],
+                [493, 904, 474],
+                [492, 904, 474],
+                [491, 902, 472],
+                [490, 898, 468],
+                [489, 892, 462],
+                [488, 884, 454],
+                [487, 874, 444],
+                [486, 862, 432],
+                [485, 848, 418],
+                [484, 832, 402],
+                [483, 814, 384],
+                [482, 794, 364],
+                [481, 772, 342],
+                [480, 748, 318],
+                [479, 722, 292],
+                [478, 694, 264],
+                [477, 664, 234],
+                [476, 632, 204],
+                [475, 598, 174],
+                [474, 562, 144],
+                [473, 524, 116],
+                [472, 484, 90],
+                [471, 442, 66],
+                [470, 398, 44],
+                [469, 354, 30],
+                [468, 312, 20],
+                [467, 272, 14],
+                [466, 236, 10],
+                [465, 204, 7],
+                [464, 176, 5],
+                [463, 152, 4],
+                [462, 132, 3],
+                [461, 114, 2],
+                [460, 98, 2],
+                [459, 84, 1],
+                [458, 72, 1],
+                [457, 62, 1],
+                [456, 54, 1],
+                [455, 48, 0],
+                [454, 42, 0],
+                [453, 36, 0],
+                [452, 32, 0],
+                [451, 28, 0],
+                [450, 24, 0],
+                [449, 22, 0],
+                [448, 20, 0],
+                [447, 18, 0],
+                [446, 16, 0],
+                [445, 14, 0],
+                [444, 14, 0],
+                [443, 12, 0],
+                [442, 12, 0],
+                [441, 10, 0],
+                [440, 10, 0],
+                [439, 10, 0],
+                [438, 8, 0],
+                [437, 8, 0],
+                [436, 8, 0],
+                [435, 8, 0],
+                [434, 6, 0],
+                [433, 6, 0],
+                [432, 6, 0],
+                [431, 6, 0],
+                [430, 6, 0],
+                [429, 6, 0],
+                [428, 4, 0],
+                [427, 4, 0],
+                [426, 4, 0],
+                [425, 4, 0],
+                [424, 4, 0],
+                [423, 4, 0],
+                [422, 4, 0],
+                [421, 4, 0],
+                [420, 4, 0],
+                [419, 4, 0],
+                [418, 4, 0],
+                [417, 2, 0],
+                [416, 2, 0],
+                [415, 2, 0],
+                [414, 2, 0],
+                [413, 2, 0],
+                [412, 2, 0],
+                [411, 2, 0],
+                [410, 2, 0],
+                [409, 2, 0],
+                [408, 2, 0],
+                [407, 2, 0],
+                [406, 2, 0],
+                [405, 2, 0],
+                [404, 2, 0],
+                [403, 2, 0],
+                [402, 2, 0],
+                [401, 2, 0],
+                [400, 2, 0],
+            ]);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, '一分一段数据');
+            XLSX.writeFile(wb, '高考一分一段数据模板.xlsx');
+        }
+
+        // ===== 事件绑定 =====
+        document.getElementById('fileInput').addEventListener('change', handleFile);
+
+        // 拖拽上传
+        const dropZone = document.getElementById('dropZone');
+        dropZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropZone.style.borderColor = '#4F81BD';
+            dropZone.style.background = 'rgba(79, 129, 189, 0.05)';
+        });
+        dropZone.addEventListener('dragleave', (e) => {
+            e.preventDefault();
+            dropZone.style.borderColor = '#3a3d47';
+            dropZone.style.background = 'transparent';
+        });
+        dropZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropZone.style.borderColor = '#3a3d37';
+            dropZone.style.background = 'transparent';
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                document.getElementById('fileInput').files = files;
+                handleFile({target: {files: files}});
+            }
+        });
+
+        // 平滑度滑块
+        document.getElementById('smoothSlider').addEventListener('input', (e) => {
+            currentSmooth = parseInt(e.target.value);
+            document.getElementById('smoothValue').textContent = currentSmooth;
+            if (scores.length > 0) renderChart();
+        });
+
+        // 透明度滑块
+        document.getElementById('physicsAlphaSlider').addEventListener('input', (e) => {
+            document.getElementById('physicsAlphaValue').textContent = e.target.value;
+            if (scores.length > 0) renderChart();
+        });
+        document.getElementById('historyAlphaSlider').addEventListener('input', (e) => {
+            document.getElementById('historyAlphaValue').textContent = e.target.value;
+            if (scores.length > 0) renderChart();
+        });
+
+        // 图表高度滑块
+        document.getElementById('heightSlider').addEventListener('input', (e) => {
+            document.getElementById('heightValue').textContent = e.target.value;
+            if (scores.length > 0) {
+                document.getElementById('chart').style.height = e.target.value + 'px';
+            }
+        });
+
+        // 复选框
+        document.getElementById('showLines').addEventListener('change', () => {
+            if (scores.length > 0) renderChart();
+        });
+        document.getElementById('showGrid').addEventListener('change', () => {
+            if (scores.length > 0) renderChart();
+        });
+
+        // 按钮
+        document.getElementById('loadDemoBtn').addEventListener('click', loadDemoData);
+        document.getElementById('downloadTemplateBtn').addEventListener('click', downloadTemplate);
+    </script>
+</body>
+
+</html>
