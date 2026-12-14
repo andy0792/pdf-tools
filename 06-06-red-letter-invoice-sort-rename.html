@@ -120,6 +120,30 @@
       color: #6e6e6e;
     }
 
+    /* 一句话主张：放在标题正下方，说明适用场景与能做什么 */
+    .slogan {
+      font-size: 15px;
+      line-height: 1.8;
+      color: #1f2937;
+      margin: -4px 0 14px;
+      padding-left: 10px;
+      border-left: 3px solid #ff7520;
+    }
+
+    .slogan b {
+      color: #c2410c;
+      font-weight: 600;
+    }
+
+    /* 红冲识别对 XML 的依赖：红字提示，收进选文件框内，只说一次 */
+    .box-xml {
+      font-size: 13px;
+      line-height: 1.6;
+      color: #dc2626;
+      font-weight: 600;
+      margin-top: 10px;
+    }
+
     .browser-tip {
       font-size: 14px;
       color: #d97706;
@@ -147,6 +171,41 @@
       background: #fff;
       color: #374151;
       border: 1px solid #d3d6dc;
+    }
+
+    /* ===== 核心三步（识别 → 导入 JSON → 打包下载）：同一套动作的专属配色 =====
+       初始一色（深蓝，同表头），每走完一步转绿并加 ✓；三步走完整组统一为绿色。
+       与 JSON 映射 / 清空全部 / 选择输出文件夹 等白底按钮形成明确区分。 */
+    .btn.step {
+      background: #2c5282;
+    }
+
+    .btn.step:hover:not(:disabled) {
+      background: #24456b;
+    }
+
+    .btn.step:disabled {
+      background: #a9b8cc;
+      color: #f7f9fc;
+    }
+
+    .btn.step.done {
+      background: #15803d;
+    }
+
+    .btn.step.done:hover:not(:disabled) {
+      background: #116632;
+    }
+
+    .btn.step.done:disabled {
+      background: #8cbca2;
+      color: #f4fbf7;
+    }
+
+    .btn.step.done::before {
+      content: "✓";
+      margin-right: 6px;
+      font-weight: 700;
     }
 
     .btn-ghost:hover {
@@ -543,6 +602,7 @@
 <body>
   <div id="app" class="card">
     <h2 class="title">发票红冲分拣与重命名工具</h2>
+    <div class="slogan">支持<b>江西省电子税务局「发票批量下载」</b>导出的 ZIP 包：自动挑出红冲发票单独存放，正常发票按 <b>PDF / OFD / XML</b> 分类型存放。</div>
     <div class="safe-tip-box">
       <div class="safe-title">安全 · 隐私 · 极简</div>
       <div class="safe-desc">
@@ -587,23 +647,24 @@
 
     <div class="file-box" id="fileBox">
       <div class="main-text">点击选择一批发票文件（可多选）</div>
-      <div class="sub-text">支持 .pdf / .ofd / .xml・也可直接把文件拖进此区域</div>
+      <div class="sub-text">支持 .zip（压缩包自动解包）/ .xml / .pdf / .ofd  ・也可直接把文件拖进此区域</div>
+      <div class="box-xml">⚠️ 红冲识别依赖 XML，建议直接导入江西省电子税务局「发票批量下载」导出的 ZIP 包，包内每张发票都自带 XML。</div>
     </div>
-    <div class="browser-tip">建议使用 Edge / Chrome 浏览器打开（可直接写入本地文件夹）</div>
+    <div class="browser-tip">建议使用 Edge / Chrome 浏览器打开</div>
 
-    <input id="fileInput" type="file" accept=".pdf,.ofd,.xml" multiple hidden />
+    <input id="fileInput" type="file" accept=".zip,.pdf,.ofd,.xml" multiple hidden />
 
     <!-- 动作指引：不用序号，避免和上方主流程的 ①② 撞号 -->
     <div class="flow-hint">
-      选好文件后依次操作：<b>开始批量识别</b>（过滤红冲发票） → <b>导入 JSON</b>（批量改名，可跳过）→
+      依次操作：<b>开始批量识别</b>（过滤红冲发票） → <b>导入 JSON</b>（批量改名，可跳过）→
       <b>打包下载 ZIP</b> 或 <b>选择输出文件夹并执行</b>；<b>清空全部</b> 用于推倒重来。
     </div>
 
     <!-- 操作区第 1 行：识别 / 导入映射 / 打包，清空固定在最右 -->
     <div class="toolbar row">
-      <button class="btn" id="btnScan" disabled>开始批量识别</button>
-      <button class="btn btn-ghost" id="btnJson">导入 JSON</button>
-      <button class="btn btn-ghost" id="btnZip" disabled>打包下载 ZIP</button>
+      <button class="btn step" id="btnScan" disabled>开始批量识别</button>
+      <button class="btn step" id="btnJson">导入 JSON</button>
+      <button class="btn step" id="btnZip" disabled>打包下载 ZIP</button>
       <span class="tip" id="fileTip"></span>
       <button class="btn btn-ghost" id="btnClear" style="margin-left:auto">清空全部</button>
     </div>
@@ -705,6 +766,27 @@
 
     const $ = (id) => document.getElementById(id)
 
+    /**
+     * 同步核心三步按钮的配色：未做=深蓝、已做=绿色加 ✓，三步走完整组统一为绿色
+     * 只切 class，不改文案与禁用逻辑，识别 / 打包过程中的按钮文字由各自流程控制
+     * @returns {void}
+     */
+    function syncFlow() {
+      $('btnScan').classList.toggle('done', state.flowScan)
+      $('btnJson').classList.toggle('done', state.flowJson)
+      $('btnZip').classList.toggle('done', state.flowOut)
+    }
+
+    /**
+     * 记录「改名映射」这一步已处理：已载入映射，或用户主动收起面板视为跳过（映射本就是可跳过步骤）
+     * @returns {void}
+     */
+    function markJsonSkipped() {
+      if (state.flowJson) return
+      state.flowJson = true
+      syncFlow()
+    }
+
     const fileInput = $('fileInput')
     const jsonInput = $('jsonInput')
     const tbody = $('tbody')
@@ -726,6 +808,9 @@
       jsonMap: null,       // Map<发票号码, 新名称>
       jsonCount: 0,
       pdfRows: [],         // PDF 解析结果：[{ name, no, date, newName }]
+      flowScan: false,     // 核心三步进度：① 已识别
+      flowJson: false,     // ② 已导入 / 已跳过改名映射
+      flowOut: false,      // ③ 已输出（打包下载或写盘）
       busy: false,         // 归档/打包进行中
       pdfBusy: false       // PDF 解析进行中
     }
@@ -995,38 +1080,79 @@
     }
 
         /**
-     * 收集文件：只保留 pdf / ofd / xml，按文件名去重后追加到待识别列表
-     * @param {FileList|File[]} list 文件列表
-     * @returns {void}
+     * 收集文件：ZIP 自动解包后与 pdf / ofd / xml 一并收集，按文件名去重后追加到待识别列表
+     * @param {FileList|File[]} list 文件列表（可含 .zip）
+     * @returns {Promise<void>}
      */
-    function collectFiles(list) {
-      const picked = Array.from(list || []).filter(f => ['pdf', 'ofd', 'xml'].includes(extOf(f.name)))
+    async function collectFiles(list) {
+      const picked = []
+      let zipCount = 0
+      let zipFiles = 0
+      let zipSkipped = 0
+
+      for (const f of Array.from(list || [])) {
+        const ext = extOf(f.name)
+        if (ext === 'zip') {
+          // ZIP 包：懒加载解压库后逐条还原为 File，子目录层级打平，只保留文件名
+          logLine(`正在解包：${f.name} …`, 'log-dim')
+          const ok = await ensureJSZip()
+          if (!ok) {
+            logLine(`❌ 压缩包未能解包（解压库加载失败）：${f.name}`, 'log-error')
+            continue
+          }
+          try {
+            const zip = await JSZip.loadAsync(f)
+            const entries = Object.keys(zip.files).filter(n => !zip.files[n].dir)
+            const usable = entries.filter(n => ['pdf', 'ofd', 'xml'].includes(extOf(n)))
+            for (const n of usable) {
+              const blob = await zip.files[n].async('blob')
+              const baseName = n.split(/[\\/]/).pop()
+              picked.push(new File([blob], baseName))
+            }
+            zipCount += 1
+            zipFiles += usable.length
+            zipSkipped += entries.length - usable.length
+            if (!usable.length) logLine(`⚠️ 压缩包内没有 .pdf / .ofd / .xml：${f.name}`, 'log-warn')
+          } catch (e) {
+            logLine(`❌ 压缩包读取失败：${f.name}（${e && e.message ? e.message : e}）`, 'log-error')
+          }
+        } else if (['pdf', 'ofd', 'xml'].includes(ext)) {
+          picked.push(f)
+        }
+      }
+
       if (!picked.length) {
         logLine('所选内容里没有 .pdf / .ofd / .xml 文件。', 'log-warn')
         return
       }
+      if (zipCount) {
+        logLine(`ℹ️ 已解包 ${zipCount} 个压缩包，取出 ${zipFiles} 个发票文件${zipSkipped ? `，跳过 ${zipSkipped} 个无关文件` : ''}。`, 'log-dim')
+      }
+
       const existed = new Set([
         ...state.files.map(f => f.name),
         ...state.invoices.flatMap(inv => [inv.pdf, inv.ofd, inv.xml].filter(Boolean).map(f => f.name))
       ])
+      let dup = 0
       for (const f of picked) {
-        if (existed.has(f.name)) continue
+        if (existed.has(f.name)) { dup += 1; continue }
         existed.add(f.name)
         state.files.push({ name: f.name, ext: extOf(f.name), file: f })
       }
+      if (dup) logLine(`ℹ️ 有 ${dup} 个同名文件已存在，已跳过重复项。`, 'log-dim')
       afterPick()
     }
 
         /**
      * 文件选择框 change 回调：先把 FileList 转数组再清空 value，然后交给 collectFiles
      * @param {Event} e change 事件
-     * @returns {void}
+     * @returns {Promise<void>}
      */
-    function onPickFiles(e) {
+    async function onPickFiles(e) {
       // 先转成数组再重置 value，否则 FileList 会被一并清空
       const list = Array.from(e.target.files || [])
       e.target.value = ''
-      collectFiles(list)
+      await collectFiles(list)
     }
 
         /**
@@ -1053,6 +1179,9 @@
       state.busy = true
       $('btnScan').disabled = true
       $('btnScan').textContent = '识别中…'
+      // 重新识别时第①步回到未完成色，避免旧结果仍显示 ✓
+      state.flowScan = false
+      syncFlow()
       clearLog()
       // 每次识别重置「被冲销蓝票」集合，避免多次识别叠加脏数据
       beRedNoSet.clear()
@@ -1163,6 +1292,9 @@
       render()
       $('btnScan').textContent = '重新识别'
       $('btnScan').disabled = false
+      $('fileTip').textContent = `已识别 ${list.length} 张发票（${state.files.length} 个文件）`
+      state.flowScan = true
+      syncFlow()
     }
 
         /**
@@ -1273,7 +1405,7 @@
           tdName.appendChild(txt)
           const sub = document.createElement('div')
           sub.className = 'cell-sub'
-          sub.textContent = '红冲·仅改名不复制'
+          sub.textContent = '红冲·进「红冲发票」目录'
           tdName.appendChild(sub)
         } else {
           const input = document.createElement('input')
@@ -1428,6 +1560,8 @@
         $('btnJsonApply').disabled = !$('jsonText').value.trim()
         if (!state.busy) openJsonArea($('jsonArea').style.display === 'block')
         logLine(`✅ 已载入改名映射 ${map.size} 条（来源：${source}）。`)
+        state.flowJson = true
+        syncFlow()
         render()
       } catch (e) {
         const msg = e && e.message ? String(e.message) : String(e)
@@ -1627,6 +1761,8 @@
 
         logLine('')
         logLine(`✅ 归档完成：复制并改名文件 ${copied} 个（其中改名 ${renamed} 个），红冲票 ${marked} 个，被冲销蓝票 ${beRedSaved} 个。`)
+        state.flowOut = true
+        syncFlow()
         if (failed) logLine(`⚠️ 有 ${failed} 个文件处理失败，请检查是否同名占用或被其他程序打开。`, 'log-warn')
         if (state.jsonMap) {
           const miss = state.invoices.filter(i => !i.red && !(state.jsonMap.get(i.no) || state.jsonMap.get(i.base)))
@@ -1733,6 +1869,8 @@
         // logLine(`✅ 已打包 ${count} 个文件，按 PDF / OFD / XML 分目录存放。`)
         logLine(`✅ 已打包 ${count} 个文件，按 PDF / OFD / XML 分目录存放。【重要提示】Windows 自带解压无法打开，右键属性 → 勾选【解除锁定】，再使用 WPS 解压、7‑Zip 解压。`);
         if (beRedCount) logLine(`ℹ️ 其中被冲销蓝票 ${beRedCount} 个文件，已加「${beRedPrefix}」前缀放入「红冲发票」。`, 'log-dim')
+        state.flowOut = true
+        syncFlow()
       } catch (e) {
         logLine('打包失败：' + (e && e.message ? e.message : e), 'log-error')
       } finally {
@@ -1755,6 +1893,10 @@
       state.pdfRows = []
       state.jsonMap = null
       state.jsonCount = 0
+      state.flowScan = false
+      state.flowJson = false
+      state.flowOut = false
+      syncFlow()
       $('jsonText').value = ''
       beRedNoSet.clear()
       clearLog()
@@ -2125,19 +2267,25 @@
       $('fileBox').style.borderColor = ''
       $('fileBox').style.background = ''
     })
-    $('fileBox').addEventListener('drop', (e) => {
+    $('fileBox').addEventListener('drop', async (e) => {
       e.preventDefault()
       $('fileBox').style.borderColor = ''
       $('fileBox').style.background = ''
-      collectFiles(e.dataTransfer && e.dataTransfer.files)
+      await collectFiles(e.dataTransfer && e.dataTransfer.files)
     })
     $('btnScan').addEventListener('click', recognize)
     $('btnJson').addEventListener('click', () => jsonInput.click())
     jsonInput.addEventListener('change', onJsonFile)
     $('btnPaste').addEventListener('click', () => {
-      openJsonArea($('jsonArea').style.display !== 'block')
+      const show = $('jsonArea').style.display !== 'block'
+      openJsonArea(show)
+      // 主动收起且没载入映射 = 明确跳过改名这一步
+      if (!show && !state.jsonCount) markJsonSkipped()
     })
-    $('btnJsonClose').addEventListener('click', () => openJsonArea(false))
+    $('btnJsonClose').addEventListener('click', () => {
+      openJsonArea(false)
+      if (!state.jsonCount) markJsonSkipped()
+    })
     $('jsonText').addEventListener('input', () => {
       $('btnJsonApply').disabled = !$('jsonText').value.trim()
     })

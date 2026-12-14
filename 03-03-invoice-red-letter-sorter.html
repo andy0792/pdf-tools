@@ -1,0 +1,1552 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="UTF-8">
+  <title>发票红冲分拣工具 | Red Letter Invoice Sort &amp; Split Utility</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: system-ui, "Microsoft Yahei"
+    }
+
+    body {
+      padding: 30px;
+      max-width: 1280px;
+      margin: 0 auto;
+      background: #f5f7fa
+    }
+
+    .card {
+      background: #fff;
+      padding: 28px;
+      border-radius: 14px;
+      box-shadow: 0 2px 14px #0000000f
+    }
+
+    .title {
+      font-size: 24px;
+      font-weight: 600;
+      margin-bottom: 12px;
+      color: #1a1a1a
+    }
+
+    /* 安全提示 */
+    .safe-tip-box {
+      background: #ecfdf3;
+      border: 1px solid #6ee7b7;
+      border-radius: 10px;
+      padding: 14px 18px;
+      margin-bottom: 24px;
+    }
+
+    .safe-title {
+      font-size: 17px;
+      font-weight: 600;
+      color: #047857;
+      margin-bottom: 6px;
+    }
+
+    .safe-desc {
+      font-size: 15px;
+      color: #065f46;
+      line-height: 1.7;
+    }
+
+    .row {
+      margin-bottom: 20px
+    }
+
+    label {
+      display: block;
+      margin-bottom: 8px;
+      font-weight: 500;
+      color: #303030;
+      font-size: 15px
+    }
+
+    /* 步骤标题 */
+
+    /* 上传框 */
+    .file-box {
+      border: 2px dashed #ff7520;
+      padding: 24px 20px;
+      text-align: center;
+      border-radius: 10px;
+      cursor: pointer;
+      margin-bottom: 12px;
+      background: #fff9f4;
+      transition: all 0.2s;
+    }
+
+    .file-box:hover {
+      border-color: #f45c00;
+      background: #fff0e4;
+    }
+
+    .file-box .main-text {
+      font-size: 22px;
+      font-weight: 500;
+      color: #1e1e1e;
+      margin-bottom: 8px;
+    }
+
+    .file-box .sub-text {
+      font-size: 16px;
+      color: #6e6e6e;
+    }
+
+    .browser-tip {
+      font-size: 14px;
+      color: #d97706;
+      text-align: center;
+      margin-bottom: 12px;
+    }
+
+    /* 一句话主张：直接说明适用场景与能做什么，放在标题正下方 */
+    .slogan {
+      font-size: 15px;
+      line-height: 1.8;
+      color: #1f2937;
+      margin: -4px 0 14px;
+      padding-left: 10px;
+      border-left: 3px solid #ff7520;
+    }
+
+    .slogan b {
+      color: #c2410c;
+      font-weight: 600;
+    }
+
+    /* 红冲识别对 XML 的依赖：红字提示，收进选文件框内，只说一次 */
+    .box-xml {
+      font-size: 13px;
+      line-height: 1.6;
+      color: #dc2626;
+      font-weight: 600;
+      margin-top: 10px;
+    }
+
+    .btn {
+      padding: 11px 26px;
+      background: #2563eb;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 15px;
+      transition: 0.2s;
+    }
+
+    .btn:disabled {
+      background: #97a3b6;
+      cursor: not-allowed;
+    }
+
+    .btn-ghost {
+      background: #fff;
+      color: #374151;
+      border: 1px solid #d3d6dc;
+    }
+
+    /* ===== 核心两步（识别 → 打包下载）：同一套动作的专属配色 =====
+       初始一色（深蓝，同表头），每走完一步转绿并加 ✓；两步走完整组统一为绿色。
+       与 清空全部 / 选择输出文件夹并执行 等白底按钮形成明确区分。 */
+    .btn.step {
+      background: #2c5282;
+    }
+
+    .btn.step:hover:not(:disabled) {
+      background: #24456b;
+    }
+
+    .btn.step:disabled {
+      background: #a9b8cc;
+      color: #f7f9fc;
+    }
+
+    .btn.step.done {
+      background: #15803d;
+    }
+
+    .btn.step.done:hover:not(:disabled) {
+      background: #116632;
+    }
+
+    .btn.step.done:disabled {
+      background: #8cbca2;
+      color: #f4fbf7;
+    }
+
+    .btn.step.done::before {
+      content: "✓";
+      margin-right: 6px;
+      font-weight: 700;
+    }
+
+    .btn-ghost:hover {
+      background: #f3f4f6;
+    }
+
+    /* ghost 按钮的禁用态：文字变灰、背景保持白、不响应 hover，避免看起来像能点 */
+    .btn.btn-ghost:disabled,
+    .btn.btn-ghost:disabled:hover {
+      background: #fff;
+      color: #b6bdc9;
+      border-color: #e5e7eb;
+      cursor: not-allowed;
+    }
+
+    .tip {
+      font-size: 13px;
+      color: #6b7280;
+      margin-top: 6px
+    }
+
+    .log-box {
+      margin-top: 22px;
+      padding: 16px;
+      background: #111827;
+      color: #39e986;
+      border-radius: 8px;
+      white-space: pre-wrap;
+      min-height: 80px;
+      font-family: Consolas, monospace;
+      font-size: 14px
+    }
+
+    .log-error {
+      color: #ff5c5c;
+    }
+
+    .log-warn {
+      color: #fbbf24;
+    }
+
+    .log-dim {
+      color: #9ca3af;
+    }
+
+    /* 空状态占位（位于表格下方） */
+    .empty-state {
+      padding: 30px;
+      text-align: center;
+      color: #9ca3af;
+      font-size: 14px;
+    }
+
+    /* 台账表格 */
+    .table-wrap {
+      margin-top: 18px;
+      border: 1px solid #e5e7eb;
+      border-radius: 8px;
+      overflow-x: auto;
+    }
+
+    /* 明细表超过一屏时改为「表格内部滚动 + 表头吸顶」：
+       页面整体不再被撑长，下方的执行分拣按钮始终留在视野内 */
+    .table-wrap.scroll-y {
+      max-height: 50vh;
+      overflow-y: auto;
+    }
+    .table-wrap.scroll-y table.ledger thead th {
+      position: sticky;
+      top: 0;
+      z-index: 3;
+    }
+
+    table.ledger {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+      min-width: 1120px;
+    }
+
+    table.ledger th {
+      background: #2c5282;
+      color: #fff;
+      font-weight: 600;
+      padding: 10px 10px;
+      border: 1px solid #2c5282;
+      white-space: nowrap;
+      text-align: center;
+    }
+
+    table.ledger td {
+      padding: 8px 10px;
+      border: 1px solid #d9dee6;
+      vertical-align: middle;
+      line-height: 1.5;
+    }
+
+    table.ledger tr:nth-child(even) td {
+      background: #fafbfc;
+    }
+
+    table.ledger input {
+      width: 100%;
+      padding: 6px 8px;
+      border: 1px solid #d3d6dc;
+      border-radius: 6px;
+      font-size: 13px;
+      outline: none;
+      background: #fff;
+    }
+
+    table.ledger input:focus {
+      border-color: #4088f3;
+    }
+
+    .tag-type {
+      display: inline-block;
+      padding: 2px 10px;
+      font-size: 12px;
+      border-radius: 4px;
+      white-space: nowrap;
+    }
+
+    .tag-pure {
+      background: #f1f5f9;
+      color: #475569;
+    }
+
+    .tag-three {
+      background: #dbeafe;
+      color: #1d4ed8;
+    }
+
+    .tag-red {
+      background: #fee2e2;
+      color: #b91c1c;
+    }
+
+    .tag-miss {
+      background: #fff;
+      color: #c3c8d0;
+      border: 1px dashed #dcdfe6;
+    }
+
+    .tag-ok {
+      background: #dcfce7;
+      color: #15803d;
+    }
+
+    .tag-pending {
+      background: #fef3c7;
+      color: #b45309;
+    }
+
+    .row-warn td {
+      background: #fffbeb !important;
+    }
+
+    .row-red td {
+      background: #fef2f2 !important;
+    }
+
+    .cell-sub {
+      font-size: 12px;
+      color: #9ca3af;
+      margin-top: 2px;
+    }
+
+    /* 底部计数 */
+    .count-footer {
+      margin-top: 18px;
+      padding-top: 14px;
+      border-top: 1px solid #eee;
+      text-align: right;
+      font-size: 14px;
+      color: #555;
+    }
+
+    .count-orange {
+      color: #ff7520;
+      font-weight: bold;
+      font-size: 16px;
+    }
+
+    .count-red {
+      color: #dc2626;
+      font-weight: bold;
+      font-size: 16px;
+    }
+
+    .toolbar {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    /* ===== 统计面板 ===== */
+    .stat-panel {
+      margin-top: 22px;
+    }
+
+    .stat-grid {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .stat-card {
+      flex: 1 1 220px;
+      border: 1px solid #e5e7eb;
+      border-radius: 8px;
+      padding: 16px 18px;
+      background: #fff;
+    }
+
+    .stat-card h3 {
+      font-size: 15px;
+      font-weight: 600;
+      color: #1a1a1a;
+      margin-bottom: 10px;
+    }
+
+    .stat-sub {
+      font-size: 12px;
+      color: #6b7280;
+      font-weight: 400;
+      margin-left: 6px;
+    }
+
+    .stat-value {
+      font-size: 24px;
+      font-weight: 600;
+      color: #1a1a1a;
+      line-height: 1.2;
+    }
+
+    .stat-value.red {
+      color: #dc2626;
+    }
+
+    .stat-value.orange {
+      color: #ff7520;
+    }
+
+    .stat-note {
+      font-size: 12px;
+      color: #9ca3af;
+      margin-top: 6px;
+    }
+
+    /* JSON 输入区 */
+
+    .opt-line {
+      display: flex;
+      gap: 22px;
+      flex-wrap: wrap;
+      align-items: center;
+      margin-top: 4px;
+    }
+
+    .opt-line label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin: 0;
+      font-size: 14px;
+      font-weight: 400;
+      color: #374151;
+      cursor: pointer;
+    }
+
+    .opt-line input[type="checkbox"] {
+      width: 15px;
+      height: 15px;
+      cursor: pointer;
+    }
+
+    .mini-input {
+      height: 34px;
+      padding: 0 10px;
+      border: 1px solid #d3d6dc;
+      border-radius: 8px;
+      font-size: 14px;
+      color: #1f2937;
+      outline: none;
+      background: #fff;
+      width: 96px;
+    }
+
+    .mini-input:focus {
+      border-color: #4088f3;
+    }
+
+    /* 动作指引：纯文字流程提示，不占序号 */
+    .flow-hint {
+      font-size: 13px;
+      color: #6b7280;
+      line-height: 1.7;
+      margin: 12px 0 8px;
+    }
+    .flow-hint b {
+      color: #1f2937;
+      font-weight: 600;
+    }
+
+
+  </style>
+
+</head>
+<body>
+  <div id="app" class="card">
+    <h2 class="title">发票红冲分拣工具</h2>
+    <div class="slogan">支持<b>江西省电子税务局「发票批量下载」</b>导出的 ZIP 包：自动挑出红冲发票单独存放，正常发票按 <b>PDF / OFD / XML</b> 分类型存放。</div>
+    <div class="safe-tip-box">
+      <div class="safe-title">安全 · 隐私 · 极简</div>
+      <div class="safe-desc">
+        你的文件从未离开你的电脑，100%本地处理，更安全。
+      </div>
+    </div>
+
+    <div class="file-box" id="fileBox">
+      <div class="main-text">点击选择一批发票文件（可多选）</div>
+      <div class="sub-text">支持 .zip（压缩包自动解包）/ .pdf / .ofd / .xml ・也可直接把文件拖进此区域</div>
+      <div class="box-xml">⚠️ 红冲识别依赖 XML，建议直接导入江西省电子税务局「发票批量下载」导出的 ZIP 包，包内每张发票都自带 XML。</div>
+    </div>
+    <div class="browser-tip">建议使用 Edge / Chrome 浏览器打开</div>
+
+    <input id="fileInput" type="file" accept=".pdf,.ofd,.xml,.zip" multiple hidden />
+
+    <div class="flow-hint">
+      依次操作：<b>开始批量识别</b>（自动区分红冲发票） → <b>打包下载 ZIP</b> 或 <b>选择输出文件夹并执行</b>；<b>清空全部</b> 用于推倒重来。
+    </div>
+
+    <div class="toolbar row">
+      <button class="btn step" id="btnScan" disabled>开始批量识别</button>
+      <button class="btn step" id="btnZip" disabled>打包下载 ZIP</button>
+      <span class="tip" id="fileTip">尚未选择文件</span>
+      <button class="btn btn-ghost" id="btnClear" style="margin-left:auto">清空全部</button>
+    </div>
+
+    <div class="toolbar" style="margin-top:8px">
+      <button class="btn btn-ghost" id="btnRun" disabled>选择输出文件夹并执行</button>
+      <span class="tip" id="zipTip">输出四个子目录：PDF发票 / OFD发票 / XML发票 / 红冲发票</span>
+    </div>
+
+    <div class="opt-line" style="margin-top:12px">
+      <label><span>红冲发票前缀</span></label>
+      <input class="mini-input" id="optPrefix" value="红冲_" spellcheck="false">
+      <label><span>被冲销蓝票前缀</span></label>
+      <input class="mini-input" id="optBeRedPrefix" value="被冲销的蓝票_" style="width:132px" spellcheck="false">
+      <label><input type="checkbox" id="optOnlyRed"><span>仅显示红冲发票</span></label>
+    </div>
+    <div class="tip" id="runTip" style="margin-top:8px">正常票按格式进 PDF发票 / OFD发票 / XML发票 三个子目录，文件名不变；红冲票加「红冲_」、被其冲销的蓝票加「被冲销的蓝票_」，同放「红冲发票」目录。</div>
+
+    <!-- ===== 明细表 ===== -->
+    <div class="table-wrap scroll-y">
+      <table class="ledger">
+        <thead>
+          <tr>
+            <th style="width:46px">序号</th>
+            <th style="width:200px">发票号码</th>
+            <th style="width:112px">开票日期</th>
+            <th style="width:126px">格式</th>
+            <th style="width:104px">判定</th>
+            <th>原文件名</th>
+          </tr>
+        </thead>
+        <tbody id="tbody"></tbody>
+      </table>
+      <div id="emptyTip" class="empty-state">
+        尚未识别发票，选择文件后点击“开始批量识别”。
+      </div>
+    </div>
+
+    <!-- 统计面板 -->
+    <div id="statPanel" class="stat-panel" style="display:none">
+      <div class="stat-grid">
+        <section class="stat-card">
+          <h3>发票总数</h3>
+          <div class="stat-value" id="statTotal">0</div>
+          <div class="stat-note" id="statTotalNote">按发票号码归组</div>
+        </section>
+        <section class="stat-card">
+          <h3>红冲发票</h3>
+          <div class="stat-value red" id="statRed">0</div>
+          <div class="stat-note" id="statRedNote">统一放入「红冲发票」目录</div>
+        </section>
+        <section class="stat-card">
+          <h3>正常发票</h3>
+          <div class="stat-value orange" id="statNormal">0</div>
+          <div class="stat-note">PDF / OFD / XML 分别复制</div>
+        </section>
+        <section class="stat-card">
+          <h3>三格式齐全</h3>
+          <div class="stat-value" id="statFull">0</div>
+          <div class="stat-note" id="statFullNote">缺件发票会单独提示</div>
+        </section>
+      </div>
+    </div>
+
+    <div id="logBox" class="log-box" style="display:none"></div>
+
+    <div class="count-footer">
+      已识别发票：<span class="count-orange" id="countFooter">0</span> 张，其中红冲 <span class="count-red"
+        id="countRed">0</span> 张<span id="countBeRedWrap" style="display:none">，已被红冲蓝票 <span
+          class="count-red" id="countBeRed">0</span> 张</span>
+    </div>
+  </div>
+
+  <script>
+    // =====================================================================
+    // 发票红冲分拣工具 / Red Letter Invoice Sort & Split Utility
+    // 单文件、纯本地、不上传。只做两件事：
+    //   1）识别红冲（红字）发票，并反查标记「已被红冲的蓝票」；
+    //   2）按格式拆分存放：PDF发票 / OFD发票 / XML发票 / 红冲发票。
+    // 不做 PDF 取号映射、不做批量改名；支持 .pdf / .ofd / .xml / .zip。
+    // 写盘依赖 File System Access API（Edge / Chrome），ZIP 打包依赖 JSZip。
+    // =====================================================================
+
+    const $ = (id) => document.getElementById(id)
+
+    /**
+     * 同步核心两步按钮的配色：未做=深蓝、已做=绿色加 ✓，两步走完整组统一为绿色
+     * 只切 class，不改文案与禁用逻辑，识别 / 打包过程中的按钮文字由各自流程控制
+     * @returns {void}
+     */
+    function syncFlow() {
+      $('btnScan').classList.toggle('done', state.flowScan)
+      $('btnZip').classList.toggle('done', state.flowOut)
+    }
+
+    const fileInput = $('fileInput')
+    const tbody = $('tbody')
+    const logBox = $('logBox')
+
+    /**
+     * 被冲销（被红冲）的蓝字发票号码集合
+     * 数据来源：红字发票 XML 的「原始发票号码」字段；蓝票文件本身不含此状态，只能由红票反向提供
+     */
+    const beRedNoSet = new Set()
+
+    /** 浏览器是否支持目录选择与写入 */
+    const HAS_FSA = typeof window.showDirectoryPicker === 'function'
+
+    /** 全局状态 */
+    const state = {
+      files: [],      // 待识别文件：{ name, ext, file }
+      invoices: [],   // 归组后的发票明细
+      flowScan: false, // 核心两步进度：① 已识别
+      flowOut: false,  // ② 已输出（打包下载或写盘）
+      busy: false      // 识别 / 分拣 / 打包进行中
+    }
+
+    /**
+     * HTML 特殊字符转义，防止原始文本破坏页面结构
+     * @param {string|null|undefined} s 原始文本
+     * @returns {string} 安全文本
+     */
+    function esc(s) {
+      return String(s == null ? '' : s)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    }
+
+    /**
+     * 取文件扩展名（小写，不含点）
+     * @param {string} name 文件名
+     * @returns {string} 扩展名，无扩展名返回空串
+     */
+    function extOf(name) {
+      const m = String(name).match(/\.([a-z0-9]+)$/i)
+      return m ? m[1].toLowerCase() : ''
+    }
+
+    /**
+     * 从文件名中提取发票号码：优先「发票号」标签后的 18~20 位数字，
+     * 其次独立的 20 位分段，最后任意位置 20 位 / 18~19 位连续数字
+     * @param {string} name 文件名
+     * @returns {string} 发票号码，未命中返回空串
+     */
+    function noFromName(name) {
+      const base = String(name).replace(/\.[^.]+$/, '')
+      const labeled = base.match(/发票号码?[:：]?(\d{18,20})/)
+      if (labeled) return labeled[1]
+      const seg = base.split(/[_\-—–\s]+/).find(s => /^\d{20}$/.test(s))
+      if (seg) return seg
+      const m = base.match(/(?<!\d)\d{20}(?!\d)/) || base.match(/(?<!\d)\d{18,19}(?!\d)/)
+      return m ? m[0] : ''
+    }
+
+    /**
+     * 从文件名取开票日期：优先「开票时间/开票日期 20260228」，退化为文件名中首个 8 位日期
+     * @param {string} name 文件名
+     * @returns {string} YYYY-MM-DD，未命中返回空串
+     */
+    function dateFromName(name) {
+      const base = String(name).replace(/\.[^.]+$/, '')
+      let m = base.match(/开票(?:时间|日期)[:：]?(20\d{2})(\d{2})(\d{2})/)
+      if (!m) m = base.match(/(?<!\d)(20\d{2})(\d{2})(\d{2})(?!\d)/)
+      if (!m) return ''
+      const mm = Number(m[2]), dd = Number(m[3])
+      if (mm < 1 || mm > 12 || dd < 1 || dd > 31) return ''
+      return `${m[1]}-${m[2]}-${m[3]}`
+    }
+
+    /**
+     * 在类 XML 文本中按候选标签名取值（兼容中文标签、英文标签、命名空间前缀与属性写法）
+     * @param {string} text XML 原文
+     * @param {string[]} tags 候选标签名
+     * @returns {string} 去标签后的文本值
+     */
+    function grabTag(text, tags) {
+      for (const t of tags) {
+        const re = new RegExp('<(?:[\\w.-]+:)?' + t + '(?:\\s[^>]*)?>([\\s\\S]*?)</(?:[\\w.-]+:)?' + t + '>', 'i')
+        const m = text.match(re)
+        if (m) {
+          const inner = m[1]
+          // 容器型节点（如 <购买方><名称>…</名称></购买方>）优先取内层名称
+          const nameTag = inner.match(/<(?:[\w.-]+:)?(名称|Name|MC)(?:\s[^>]*)?>([\s\S]*?)<\/(?:[\w.-]+:)?(名称|Name|MC)>/i)
+          if (nameTag) return nameTag[2].replace(/<[^>]+>/g, '').trim()
+          return inner.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
+        }
+      }
+      return ''
+    }
+
+    /**
+     * 判定红冲：先看「红蓝字标记」类字段，再看票面是否含红字确认单等标识
+     * @param {string} text XML / OFD 内嵌 XML 文本
+     * @returns {{red:boolean, why:string}} 判定结果与依据
+     */
+    function detectRed(text) {
+      const markRe = /<(?:[\w.-]+:)?(红蓝字标记|RedBlueMark|RedNotMark|红字标记)(?:\s[^>]*)?>([\s\S]*?)<\//i
+      const m = text.match(markRe)
+      if (m) {
+        const v = m[2].replace(/<[^>]+>/g, '').trim()
+        if (/红/.test(v)) return { red: true, why: '红蓝字标记：红字' }
+        if (/蓝/.test(v)) return { red: false, why: '红蓝字标记：蓝字' }
+      }
+      if (/红字发票信息确认单|红字确认单|红冲|冲红|红字发票/.test(text)) {
+        return { red: true, why: '票面含红字/红冲标识' }
+      }
+      return { red: false, why: '蓝字正常' }
+    }
+
+    /**
+     * 规范化开票日期：ISO 串取前 10 位，点/斜杠/中文年月日统一为 YYYY-MM-DD
+     * @param {string} raw 原始日期文本
+     * @returns {string} 规范化日期
+     */
+    function normDate(raw) {
+      const s = String(raw || '').trim()
+      if (!s) return ''
+      const m = s.match(/(\d{4})[.\-/年](\d{1,2})[.\-/月](\d{1,2})/)
+      if (m) return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`
+      return s.slice(0, 10)
+    }
+
+    /**
+     * 从红字发票 XML 里提取「被冲销的蓝字发票号码」
+     * 数电票红字票带原始发票号码节点，蓝票自身没有该字段
+     * @param {string} text XML 原文
+     * @returns {string[]} 被冲销蓝票号码数组，可能为空
+     */
+    function extractOriginNos(text) {
+      const tags = [
+        'OriginalInvoiceCode', 'OriginalInvoiceNo', 'OriginalInvoiceNumber', 'OriginInvoiceNo',
+        'OriginalEIid', '原发票号码', '原始发票号码', '被红冲发票号码', '红字冲销原发票号码', '原蓝字发票号码'
+      ]
+      const out = []
+      for (const t of tags) {
+        const re = new RegExp('<(?:[\\w.-]+:)?' + t + '(?:\\s[^>]*)?>([\\s\\S]*?)</(?:[\\w.-]+:)?' + t + '>', 'gi')
+        let m
+        while ((m = re.exec(text))) {
+          const digits = String(m[1]).replace(/<[^>]+>/g, '').replace(/\D/g, '')
+          if (digits.length >= 18) out.push(digits)
+        }
+      }
+      // 兼容属性写法 OriginalInvoiceCode="2636…"
+      const attr = String(text).match(/OriginalInvoiceCode\s*=\s*["']?(\d{18,20})/i)
+      if (attr) out.push(attr[1])
+      // 兼容只写在备注里的情况：「原发票号码：2636…」
+      const note = String(text).match(/原(?:发票|蓝字发票)号码[:：]\s*([\d\s]{18,26})/)
+      if (note) {
+        const d = note[1].replace(/\D/g, '')
+        if (d.length >= 18) out.push(d)
+      }
+      return [...new Set(out)]
+    }
+
+    /**
+     * 从 XML 文本中抽取发票号码、开票日期与红冲判定（不含购销方与金额，本工具只做分拣）
+     * @param {string} text XML 原文
+     * @returns {{no:string, date:string, red:boolean, why:string, originNos:string[]}} 抽取结果
+     */
+    function parseXmlText(text) {
+      const no = grabTag(text, ['发票号码', 'InvoiceNumber', 'InvoiceNo', 'EIid', '发票号'])
+      const date = grabTag(text, ['开票日期', 'IssuTime', 'IssueTime', 'InvoiceDate', '开票时间'])
+      const det = detectRed(text)
+      // 价税合计为负数在数电票中即红字发票，仅用于判定，不展示金额列
+      const amount = grabTag(text, ['价税合计', 'TotalTax-includedAmount', 'TotalAmountWithTax', '价税合计金额', '小写金额'])
+      const amountNum = Number(String(amount).replace(/[^\d.-]/g, ''))
+      const isNeg = String(amount).replace(/[^\d.-]/g, '') !== '' && amountNum < 0
+      return {
+        no: (no || '').replace(/\D/g, ''),
+        date: normDate(date),
+        red: det.red || isNeg,
+        why: det.red ? det.why : (isNeg ? '价税合计为负数' : det.why),
+        originNos: extractOriginNos(text)
+      }
+    }
+
+    /** JSZip 资源地址：本地 lib 优先，CDN 兜底 */
+    const JSZIP_SOURCES = [
+      './lib/jszip.min.js',
+      'https://fastly.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js',
+      'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js'
+    ]
+
+    /**
+     * 动态加载外部脚本
+     * @param {string} src 地址
+     * @returns {Promise<void>} 加载结果
+     */
+    function loadScript(src) {
+      return new Promise((resolve, reject) => {
+        const s = document.createElement('script')
+        s.src = src
+        s.onload = resolve
+        s.onerror = reject
+        document.head.appendChild(s)
+      })
+    }
+
+    /**
+     * 确保 JSZip 可用（解包 OFD、解包 .zip 输入、打包下载都依赖它）
+     * @returns {Promise<boolean>} 是否可用
+     */
+    async function ensureJSZip() {
+      if (window.JSZip) return true
+      for (const url of JSZIP_SOURCES) {
+        try {
+          await loadScript(url)
+          if (window.JSZip) return true
+        } catch (e) { /* 换下一个源 */ }
+      }
+      return false
+    }
+
+    /**
+     * 解包 OFD，读取其中 XML 文本用于识别（OFD 本质是 ZIP 容器）
+     * @param {File} file OFD 文件
+     * @returns {Promise<string>} 合并后的 XML 文本，失败返回空串
+     */
+    async function ofdText(file) {
+      const ok = await ensureJSZip()
+      if (!ok) return ''
+      try {
+        const zip = await JSZip.loadAsync(file)
+        const names = Object.keys(zip.files).filter(n => /\.(xml|ofd)$/i.test(n)).slice(0, 40)
+        const parts = []
+        for (const n of names) {
+          const entry = zip.file(n)
+          if (!entry) continue
+          const t = await entry.async('string')
+          if (t && /发票|Invoice|红字|红冲/.test(t)) parts.push(t)
+        }
+        return parts.join('\n')
+      } catch (e) {
+        return ''
+      }
+    }
+
+    /**
+     * 追加一行日志到控制台区；样式类可区分普通、警告、错误与弱化信息
+     * @param {string} text 日志文本
+     * @param {('log-warn'|'log-error'|'log-dim')} [cls] 样式类，缺省为普通绿色
+     * @returns {void}
+     */
+    function logLine(text, cls) {
+      const div = document.createElement('div')
+      if (cls) div.className = cls
+      div.textContent = text
+      logBox.appendChild(div)
+      logBox.style.display = 'block'
+      logBox.scrollTop = logBox.scrollHeight
+    }
+
+    /**
+     * 清空日志区并隐藏容器
+     * @returns {void}
+     */
+    function clearLog() {
+      logBox.innerHTML = ''
+      logBox.style.display = 'none'
+    }
+
+    /**
+     * 让出主线程，保证进度日志能实时渲染
+     * @returns {Promise<void>}
+     */
+    function tick() {
+      return new Promise(r => setTimeout(r, 0))
+    }
+
+    /**
+     * 打开系统文件对话框选择发票文件（支持多选，支持 .zip）
+     * @returns {void}
+     */
+    function pickFiles() {
+      if (state.busy) return
+      fileInput.click()
+    }
+
+    /**
+     * 收集文件：pdf / ofd / xml 直接入列，.zip 自动解包后把其中的发票文件入列，按文件名去重
+     * @param {FileList|File[]} list 用户选择或拖入的文件列表
+     * @returns {Promise<void>}
+     */
+    async function collectFiles(list) {
+      const picked = []
+      let zipCount = 0
+      let zipFiles = 0
+      let zipSkipped = 0
+
+      for (const f of Array.from(list || [])) {
+        const ext = extOf(f.name)
+        if (ext === 'zip') {
+          logLine(`正在解包：${f.name} …`, 'log-dim')
+          const ok = await ensureJSZip()
+          if (!ok) {
+            logLine(`❌ 压缩包未能解包（解压库加载失败）：${f.name}`, 'log-error')
+            continue
+          }
+          try {
+            const zip = await JSZip.loadAsync(f)
+            const entries = Object.keys(zip.files).filter(n => !zip.files[n].dir)
+            const usable = entries.filter(n => ['pdf', 'ofd', 'xml'].includes(extOf(n)))
+            for (const n of usable) {
+              const entry = zip.files[n]
+              const blob = await entry.async('blob')
+              const baseName = n.split(/[\\/]/).pop()
+              picked.push(new File([blob], baseName))
+            }
+            zipCount += 1
+            zipFiles += usable.length
+            zipSkipped += entries.length - usable.length
+            if (!usable.length) logLine(`⚠️ 压缩包内没有 .pdf / .ofd / .xml：${f.name}`, 'log-warn')
+          } catch (e) {
+            logLine(`❌ 压缩包读取失败：${f.name}（${e && e.message ? e.message : e}）`, 'log-error')
+          }
+        } else if (['pdf', 'ofd', 'xml'].includes(ext)) {
+          picked.push(f)
+        }
+      }
+
+      if (!picked.length) {
+        logLine('所选内容里没有 .pdf / .ofd / .xml 文件。', 'log-warn')
+        return
+      }
+      if (zipCount) {
+        logLine(`ℹ️ 已解包 ${zipCount} 个压缩包，取出 ${zipFiles} 个发票文件${zipSkipped ? `，跳过 ${zipSkipped} 个无关文件` : ''}。`, 'log-dim')
+      }
+
+      const existed = new Set([
+        ...state.files.map(f => f.name),
+        ...state.invoices.flatMap(inv => [inv.pdf, inv.ofd, inv.xml].filter(Boolean).map(f => f.name))
+      ])
+      let added = 0
+      let dup = 0
+      for (const f of picked) {
+        if (existed.has(f.name)) { dup += 1; continue }
+        existed.add(f.name)
+        state.files.push({ name: f.name, ext: extOf(f.name), file: f })
+        added += 1
+      }
+      if (dup) logLine(`ℹ️ 有 ${dup} 个同名文件已存在，已跳过重复项。`, 'log-dim')
+      afterPick(added)
+    }
+
+    /**
+     * 文件选择框 change 回调：先把 FileList 转数组再清空 value，然后交给 collectFiles
+     * @param {Event} e change 事件
+     * @returns {Promise<void>}
+     */
+    async function onPickFiles(e) {
+      // 先转成数组再重置 value，否则 FileList 会被一并清空
+      const list = Array.from(e.target.files || [])
+      e.target.value = ''
+      await collectFiles(list)
+    }
+
+    /**
+     * 选择完成后的统一收尾：刷新文件提示、启用识别按钮、写一条就绪日志
+     * @param {number} added 本次新增文件数
+     * @returns {void}
+     */
+    function afterPick(added) {
+      const n = state.files.length
+      $('fileTip').textContent = n ? `已选 ${n} 个文件，待识别` : '尚未选择文件'
+      $('btnScan').disabled = n === 0 || state.busy
+      $('btnScan').textContent = '开始批量识别'
+      if (added) logLine(`本次新增 ${added} 个文件，累计 ${n} 个待识别。`)
+      if (n && !HAS_FSA) logLine('当前浏览器不支持写入本地文件夹，只能“打包下载 ZIP”。', 'log-warn')
+    }
+
+    /**
+     * 批量识别入口：按发票号码归组（取不到时以文件名为独立组），逐组读取 XML 或 OFD 内嵌 XML，
+     * 判定红蓝字并抽取开票日期，最后反查「被冲销蓝票」并排序渲染
+     * @returns {Promise<void>}
+     */
+    async function recognize() {
+      if (!state.files.length || state.busy) return
+      state.busy = true
+      $('btnScan').disabled = true
+      $('btnScan').textContent = '识别中…'
+      // 重新识别时第①步回到未完成色，避免旧结果仍显示 ✓
+      state.flowScan = false
+      syncFlow()
+      clearLog()
+      // 每次识别重置「被冲销蓝票」集合，避免多次识别叠加脏数据
+      beRedNoSet.clear()
+
+      // 1. 归组：发票号码优先，取不到时以文件名兜底成独立组
+      const groups = new Map()
+      for (const f of state.files) {
+        const base = f.name.replace(/\.[^.]+$/, '')
+        const no = noFromName(f.name)
+        const key = no || 'X_' + base
+        if (!groups.has(key)) groups.set(key, { no, base, files: [], pdf: null, ofd: null, xml: null })
+        const g = groups.get(key)
+        g.files.push(f)
+        g[f.ext] = f
+      }
+
+      logLine(`开始识别 ${groups.size} 组发票…`)
+      const needUnzip = [...groups.values()].some(g => !g.xml && g.ofd)
+      if (needUnzip && !window.JSZip) logLine('首次解析 OFD 需加载解压库，约需数秒…', 'log-dim')
+
+      // 2. 逐组解析
+      const list = []
+      let idx = 0
+      for (const g of groups.values()) {
+        idx += 1
+        const inv = {
+          no: g.no,
+          base: g.base,
+          pdf: g.pdf, ofd: g.ofd, xml: g.xml,
+          date: '',
+          red: false, why: '', source: '',
+          isBeRed: false
+        }
+
+        if (g.xml) {
+          const text = await g.xml.file.text()
+          const info = parseXmlText(text)
+          Object.assign(inv, {
+            no: inv.no || info.no,
+            date: info.date, red: info.red, why: info.why, source: 'XML'
+          })
+          if (info.red) info.originNos.forEach(n => beRedNoSet.add(n))
+        } else if (g.ofd) {
+          const text = await ofdText(g.ofd.file)
+          const info = text ? parseXmlText(text) : null
+          if (info) {
+            Object.assign(inv, {
+              no: inv.no || info.no,
+              date: info.date, red: info.red, why: info.why, source: 'OFD'
+            })
+            if (info.red) info.originNos.forEach(n => beRedNoSet.add(n))
+          } else {
+            inv.source = '文件名'
+            inv.red = /红字|红冲/.test(g.files.map(f => f.name).join(' '))
+            inv.why = '缺 XML，按文件名判定'
+          }
+        } else {
+          inv.source = '文件名'
+          inv.red = /红字|红冲/.test(g.files.map(f => f.name).join(' '))
+          inv.why = '缺 XML，按文件名判定'
+        }
+
+        if (!inv.no) inv.no = noFromName(inv.base)
+        if (!inv.date) inv.date = dateFromName(inv.base)
+        if (!inv.no) inv.no = '—'
+        list.push(inv)
+        if (idx % 5 === 0) await tick()
+      }
+
+      list.sort((a, b) => String(a.no).localeCompare(String(b.no)))
+
+      // 反查：非红字票、但号码出现在「被冲销蓝票集合」中 → 标记为「已被红冲」的蓝票
+      let beRedCount = 0
+      list.forEach((inv) => {
+        inv.isBeRed = !inv.red && inv.no && inv.no !== '—' && beRedNoSet.has(inv.no)
+        if (inv.isBeRed) {
+          inv.why = '该蓝字发票存在红字冲销票'
+          beRedCount += 1
+        }
+      })
+      state.invoices = list
+
+      const redCount = list.filter(i => i.red).length
+      const noXml = list.filter(i => i.source === '文件名').length
+      const xmlCount = list.filter(i => i.source === 'XML').length
+      const noNo = list.filter(i => i.no === '—').length
+      logLine(`✅ 识别完成：共 ${list.length} 张发票，红冲 ${redCount} 张。`)
+      // 整批一个 XML 都没有时，红冲判定全靠文件名猜测，单独给一条带出路的提示
+      if (!xmlCount) {
+        logLine('⚠️ 未发现任何 XML，红冲判定不太可靠，分拣前请打开发票核对一下（建议直接导入江西省电子税务局「发票批量下载」导出的 ZIP 包，包内每张发票都自带 XML）。', 'log-warn')
+      } else if (noXml) {
+        logLine(`⚠️ 其中 ${noXml} 张缺少 XML，红冲判定仅依据文件名，请人工复核。`, 'log-warn')
+      }
+      if (noNo) logLine(`⚠️ 有 ${noNo} 张没能取到发票号码（文件名里也没有），已按各自文件名单独成组。`, 'log-warn')
+      if (beRedCount) logLine(`ℹ️ 有 ${beRedCount} 张蓝票已被红冲（依据红字票的原发票号码），将连同红字票一起放入「红冲发票」。`, 'log-dim')
+      if (beRedNoSet.size && !beRedCount) logLine('ℹ️ 红字票里出现了原发票号码，但对应蓝票不在本次选择范围内，仅作提示。', 'log-dim')
+      const missing = list.filter(i => !i.pdf || !i.ofd || !i.xml).length
+      if (missing) logLine(`ℹ️ 有 ${missing} 张发票三格式不齐全，分拣时按现有格式复制。`, 'log-dim')
+
+      state.busy = false
+      render()
+      $('btnScan').textContent = '重新识别'
+      $('btnScan').disabled = false
+      $('fileTip').textContent = `已识别 ${list.length} 张发票（${state.files.length} 个文件）`
+      state.flowScan = true
+      syncFlow()
+    }
+
+    /**
+     * 读取两个前缀输入框的当前值（空值回落到默认值）
+     * @returns {{red:string, beRed:string}} 红冲票前缀与被冲销蓝票前缀
+     */
+    function prefixes() {
+      return {
+        red: ($('optPrefix').value || '红冲_').trim() || '红冲_',
+        beRed: ($('optBeRedPrefix').value || '被冲销的蓝票_').trim() || '被冲销的蓝票_'
+      }
+    }
+
+    /**
+     * 给文件加前缀：先剥掉已经存在的同种前缀，避免重复叠加（如「红冲_红冲_xxx」）
+     * @param {string} name 原始文件名（含扩展名）
+     * @param {string} prefix 要加的前缀
+     * @returns {{base:string, ext:string}} 去掉前缀的主体名与扩展名
+     */
+    function stripPrefix(name, prefix) {
+      const ext = extOf(name)
+      let base = name.replace(/\.[^.]+$/, '')
+      if (prefix && base.startsWith(prefix)) base = base.slice(prefix.length)
+      return { base, ext }
+    }
+
+    /**
+     * 清洗文件名：去掉系统非法字符、压缩空白、限制长度
+     * @param {string} s 原始名称
+     * @returns {string} 可写入的文件名主体
+     */
+    function sanitizeName(s) {
+      return String(s || '')
+        .replace(/[\\/:*?"<>|]/g, '')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 120)
+    }
+
+    /**
+     * 主渲染：按「仅显示红冲」过滤条件重建明细表，并刷新统计卡、底部计数与按钮可用态
+     * @returns {void}
+     */
+    function render() {
+      tbody.innerHTML = ''
+      const onlyRed = $('optOnlyRed').checked
+      const list = onlyRed ? state.invoices.filter(i => i.red || i.isBeRed) : state.invoices
+
+      list.forEach((r, i) => {
+        const tr = document.createElement('tr')
+        if (r.red) tr.classList.add('row-red')
+        else if (r.isBeRed) tr.classList.add('row-warn')
+
+        const tdSeq = document.createElement('td')
+        tdSeq.style.textAlign = 'center'
+        tdSeq.textContent = i + 1
+
+        const tdNo = document.createElement('td')
+        tdNo.style.textAlign = 'center'
+        tdNo.style.fontFamily = 'Consolas, monospace'
+        tdNo.textContent = r.no
+
+        const tdDate = document.createElement('td')
+        tdDate.style.textAlign = 'center'
+        tdDate.style.whiteSpace = 'nowrap'
+        tdDate.textContent = r.date || '—'
+
+        const tdFmt = document.createElement('td')
+        tdFmt.style.textAlign = 'center'
+        tdFmt.style.whiteSpace = 'nowrap'
+        ;['pdf', 'ofd', 'xml'].forEach(k => {
+          const span = document.createElement('span')
+          span.className = 'tag-type ' + (r[k] ? 'tag-three' : 'tag-miss')
+          span.style.margin = '1px 2px'
+          span.textContent = k.toUpperCase()
+          tdFmt.appendChild(span)
+        })
+
+        const tdFlag = document.createElement('td')
+        tdFlag.style.textAlign = 'center'
+        const flag = document.createElement('span')
+        flag.className = 'tag-type ' + (r.red ? 'tag-red' : (r.isBeRed ? 'tag-pending' : (r.source === '文件名' ? 'tag-pending' : 'tag-ok')))
+        flag.textContent = r.red ? '红冲' : (r.isBeRed ? '已被红冲' : (r.source === '文件名' ? '待复核' : '正常'))
+        flag.title = r.why || ''
+        tdFlag.appendChild(flag)
+        const src = document.createElement('div')
+        src.className = 'cell-sub'
+        src.textContent = r.isBeRed ? '蓝票·被冲销' : (r.source === '文件名' ? '无XML' : r.source)
+        tdFlag.appendChild(src)
+
+        const tdName = document.createElement('td')
+        tdName.style.wordBreak = 'break-all'
+        tdName.style.fontSize = '13px'
+        const pf = prefixes()
+        ;['pdf', 'ofd', 'xml'].forEach(k => {
+          if (!r[k]) return
+          const line = document.createElement('div')
+          if (r.red || r.isBeRed) {
+            const { base, ext } = stripPrefix(r[k].name, r.red ? pf.red : pf.beRed)
+            line.textContent = (r.red ? pf.red : pf.beRed) + base + (ext ? '.' + ext : '')
+            line.style.color = r.red ? '#b91c1c' : '#b45309'
+          } else {
+            line.textContent = r[k].name
+          }
+          tdName.appendChild(line)
+        })
+        if (r.red || r.isBeRed) {
+          const sub = document.createElement('div')
+          sub.className = 'cell-sub'
+          sub.textContent = '加前缀后进「红冲发票」'
+          tdName.appendChild(sub)
+        }
+
+        tr.append(tdSeq, tdNo, tdDate, tdFmt, tdFlag, tdName)
+        tbody.appendChild(tr)
+      })
+
+      const has = state.invoices.length > 0
+      $('emptyTip').style.display = has && list.length ? 'none' : 'block'
+      $('emptyTip').textContent = onlyRed && !list.length && has
+        ? '当前没有红冲发票。'
+        : '尚未识别发票，选择文件后点击“开始批量识别”。'
+
+      const redCount = state.invoices.filter(i => i.red).length
+      const beRedCount = state.invoices.filter(i => i.isBeRed).length
+      const normalCount = state.invoices.length - redCount - beRedCount
+      const fullCount = state.invoices.filter(i => i.pdf && i.ofd && i.xml).length
+
+      $('countFooter').textContent = state.invoices.length
+      $('countRed').textContent = redCount
+      $('countBeRed').textContent = beRedCount
+      $('countBeRedWrap').style.display = beRedCount ? '' : 'none'
+      $('statTotal').textContent = state.invoices.length
+      $('statRed').textContent = redCount
+      $('statRedNote').textContent = beRedCount
+        ? `红冲票；另有 ${beRedCount} 张被冲销蓝票同放此目录`
+        : '统一放入「红冲发票」目录'
+      $('statNormal').textContent = normalCount
+      $('statFull').textContent = fullCount
+      $('statTotalNote').textContent = `PDF ${state.invoices.filter(i => i.pdf).length} · OFD ${state.invoices.filter(i => i.ofd).length} · XML ${state.invoices.filter(i => i.xml).length}`
+      $('statPanel').style.display = has ? '' : 'none'
+
+      $('btnRun').disabled = !has || state.busy
+      $('btnZip').disabled = !has || state.busy
+
+      const pf = prefixes()
+      $('runTip').textContent = `正常票按格式进 PDF发票 / OFD发票 / XML发票 三个子目录，文件名不变；红冲票加「${pf.red}」、被其冲销的蓝票加「${pf.beRed}」，同放「红冲发票」目录。`
+    }
+
+    /**
+     * 把文件写入目标目录（同名文件会被覆盖，去重在上层完成）
+     * @param {FileSystemDirectoryHandle} dir 目标目录句柄
+     * @param {string} name 目标文件名
+     * @param {File} file 源文件对象
+     * @returns {Promise<void>}
+     */
+    async function writeInto(dir, name, file) {
+      const fh = await dir.getFileHandle(name, { create: true })
+      const w = await fh.createWritable()
+      await w.write(file)
+      await w.close()
+    }
+
+    /**
+     * 判断目录中是否已存在同名文件（存在则返回 true）
+     * @param {FileSystemDirectoryHandle} dir 目录句柄
+     * @param {string} name 文件名
+     * @returns {Promise<boolean>} 是否存在
+     */
+    async function existsIn(dir, name) {
+      try {
+        await dir.getFileHandle(name)
+        return true
+      } catch (e) {
+        return false
+      }
+    }
+
+    /**
+     * 在目录内生成不冲突的文件名（同名自动追加 -2、-3）
+     * @param {FileSystemDirectoryHandle} dir 目录句柄
+     * @param {string} base 不含扩展名的主体
+     * @param {string} ext 扩展名
+     * @returns {Promise<string>} 可用的完整文件名
+     */
+    async function freeName(dir, base, ext) {
+      let name = `${base}.${ext}`
+      let n = 1
+      while (await existsIn(dir, name)) {
+        n += 1
+        name = `${base}-${n}.${ext}`
+      }
+      return name
+    }
+
+    /**
+     * 执行分拣：选定输出目录后创建 PDF发票 / OFD发票 / XML发票 / 红冲发票 四个子目录；
+     * 正常票按格式进各自目录，红冲票与被冲销蓝票进「红冲发票」，文件名一律保持原样
+     * @returns {Promise<void>} 过程与结果统一通过日志区反馈
+     */
+    async function runArchive() {
+      if (state.busy || !state.invoices.length) return
+      if (!HAS_FSA) {
+        logLine('当前浏览器不支持写入本地文件夹，请改用“打包下载 ZIP”。', 'log-error')
+        return
+      }
+
+      state.busy = true
+      $('btnRun').disabled = true
+      $('btnZip').disabled = true
+      $('btnRun').textContent = '处理中…'
+
+      try {
+        let outDir
+        try {
+          outDir = await window.showDirectoryPicker({ mode: 'readwrite' })
+        } catch (e) {
+          console.error('showDirectoryPicker 异常详情：', e)
+          if (e && e.name === 'AbortError') {
+            logLine('⚠️ 文件夹选择：AbortError（弹窗被关闭，可能手动取消，也可能浏览器静默拦截，请尝试【打包下载 ZIP】作为替代方案）', 'log-dim')
+            return
+          } else if (e && e.name === 'SecurityError') {
+            logLine('❌ 文件夹选择：SecurityError（安全校验不通过，常见：file:// 本地文件协议、手势超时、组策略拦截）', 'log-error')
+            return
+          } else if (e && e.name === 'NotAllowedError') {
+            logLine('❌ 文件夹选择：NotAllowedError（权限拒绝：浏览器权限弹窗点了禁止）', 'log-error')
+            return
+          } else if (e && e.name === 'NotFoundError') {
+            logLine('❌ 文件夹选择：NotFoundError（选中的目录已不存在）', 'log-error')
+            return
+          } else {
+            logLine(`❌ 文件夹选择异常：${e.name} - ${e.message}`, 'log-error')
+            throw e
+          }
+        }
+
+        const dirs = {
+          pdf: await outDir.getDirectoryHandle('PDF发票', { create: true }),
+          ofd: await outDir.getDirectoryHandle('OFD发票', { create: true }),
+          xml: await outDir.getDirectoryHandle('XML发票', { create: true }),
+          red: await outDir.getDirectoryHandle('红冲发票', { create: true })
+        }
+        logLine(`输出目录：${outDir.name}／PDF发票、OFD发票、XML发票、红冲发票`)
+
+        const pf = prefixes()
+        let copied = 0, redSaved = 0, beRedSaved = 0, failed = 0
+
+        for (const inv of state.invoices) {
+          const toRed = inv.red || inv.isBeRed
+          const usePrefix = inv.red ? pf.red : (inv.isBeRed ? pf.beRed : '')
+          for (const k of ['pdf', 'ofd', 'xml']) {
+            const f = inv[k]
+            if (!f) continue
+            const dir = toRed ? dirs.red : dirs[k]
+            const stripped = stripPrefix(f.name, usePrefix)
+            const base = sanitizeName(usePrefix + stripped.base) || 'invoice'
+            try {
+              const target = await freeName(dir, base, k)
+              await writeInto(dir, target, f.file)
+              if (toRed) {
+                redSaved += 1
+                if (inv.isBeRed) beRedSaved += 1
+              } else {
+                copied += 1
+              }
+            } catch (err) {
+              failed += 1
+              logLine(`写入失败：${f.name} → ${err && err.message ? err.message : err}`, 'log-error')
+            }
+            if ((copied + redSaved) % 20 === 0) await tick()
+          }
+        }
+
+        logLine('')
+        logLine(`✅ 分拣完成：正常票 ${copied} 个文件进三格式目录，红冲相关 ${redSaved} 个文件进「红冲发票」（其中被冲销蓝票 ${beRedSaved} 个）。`)
+        state.flowOut = true
+        syncFlow()
+        if (failed) logLine(`⚠️ 有 ${failed} 个文件写入失败，请检查是否同名占用或被其他程序打开。`, 'log-warn')
+      } catch (e) {
+        logLine('执行失败：' + (e && e.message ? e.message : e), 'log-error')
+      } finally {
+        state.busy = false
+        $('btnRun').textContent = '选择输出文件夹并执行'
+        render()
+      }
+    }
+
+    /**
+     * 触发浏览器下载
+     * @param {Blob} blob 文件内容
+     * @param {string} filename 下载文件名
+     * @returns {void}
+     */
+    function download(blob, filename) {
+      const a = document.createElement('a')
+      a.href = URL.createObjectURL(blob)
+      a.download = filename
+      document.body.appendChild(a)
+      a.click()
+      a.remove()
+      setTimeout(() => URL.revokeObjectURL(a.href), 3000)
+    }
+
+    /**
+     * 今天的日期戳，用于下载文件名
+     * @returns {string} YYYYMMDD
+     */
+    function stampToday() {
+      const d = new Date()
+      return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`
+    }
+
+    /**
+     * 打包下载兜底方案：在内存中生成 发票红冲分拣/{PDF发票,OFD发票,XML发票,红冲发票} 目录结构
+     * @returns {Promise<void>}
+     */
+    async function runZip() {
+      if (state.busy || !state.invoices.length) return
+      state.busy = true
+      $('btnRun').disabled = true
+      $('btnZip').disabled = true
+      $('btnZip').textContent = '打包中…'
+
+      try {
+        const ok = await ensureJSZip()
+        if (!ok) { logLine('JSZip 加载失败，请检查网络后重试。', 'log-error'); return }
+
+        const zip = new JSZip()
+        const root = zip.folder('发票红冲分拣')
+        const map = {
+          pdf: root.folder('PDF发票'),
+          ofd: root.folder('OFD发票'),
+          xml: root.folder('XML发票')
+        }
+        const redFolder = root.folder('红冲发票')
+
+        const used = new Set()
+        const pf = prefixes()
+        let count = 0, redCount = 0, beRedCount = 0
+        for (const inv of state.invoices) {
+          const toRed = inv.red || inv.isBeRed
+          const usePrefix = inv.red ? pf.red : (inv.isBeRed ? pf.beRed : '')
+          for (const k of ['pdf', 'ofd', 'xml']) {
+            const f = inv[k]
+            if (!f) continue
+            const stripped = stripPrefix(f.name, usePrefix)
+            const base = sanitizeName(usePrefix + stripped.base) || 'invoice'
+            const key = (toRed ? 'red/' : k + '/') + base.toLowerCase()
+            let name = `${base}.${k}`
+            let n = 1
+            while (used.has((toRed ? 'red/' : k + '/') + name.toLowerCase())) {
+              n += 1
+              name = `${base}-${n}.${k}`
+            }
+            used.add((toRed ? 'red/' : k + '/') + name.toLowerCase())
+            ;(toRed ? redFolder : map[k]).file(name, f.file)
+            count += 1
+            if (toRed) {
+              redCount += 1
+              if (inv.isBeRed) beRedCount += 1
+            }
+          }
+        }
+
+        const blob = await zip.generateAsync({
+          type: 'blob',
+          compression: 'DEFLATE',
+          compressionOptions: { level: 6 },
+          platform: 'DOS',
+          comment: ''
+        }, (m) => {
+          $('btnZip').textContent = `打包中… ${Math.round(m.percent)}%`
+        })
+
+        download(blob, `发票红冲分拣-${stampToday()}.zip`)
+        logLine(`✅ 已打包 ${count} 个文件：正常票按 PDF / OFD / XML 分目录，红冲相关 ${redCount} 个文件进「红冲发票」。【重要提示】Windows 自带解压无法打开，右键属性 → 勾选【解除锁定】，再使用 WPS 解压、7‑Zip 解压。`)
+        if (beRedCount) logLine(`ℹ️ 其中被冲销蓝票 ${beRedCount} 个文件，与红字票同放在「红冲发票」。`, 'log-dim')
+        state.flowOut = true
+        syncFlow()
+      } catch (e) {
+        logLine('打包失败：' + (e && e.message ? e.message : e), 'log-error')
+      } finally {
+        state.busy = false
+        $('btnZip').textContent = '打包下载 ZIP'
+        render()
+      }
+    }
+
+    /**
+     * 清空全部状态：待识别文件与已识别明细（源文件不受影响）
+     * @returns {void}
+     */
+    function clearAll() {
+      if (state.busy) return
+      if (!state.invoices.length && !state.files.length) return
+      if (!confirm('确定清空已选择的文件与识别结果？源文件不会被删除。')) return
+      state.files = []
+      state.invoices = []
+      state.flowScan = false
+      state.flowOut = false
+      syncFlow()
+      beRedNoSet.clear()
+      clearLog()
+      $('fileTip').textContent = '尚未选择文件'
+      $('btnScan').disabled = true
+      $('btnScan').textContent = '开始批量识别'
+      render()
+    }
+
+    // ========== 事件绑定 ==========
+    $('fileBox').addEventListener('click', pickFiles)
+    fileInput.addEventListener('change', onPickFiles)
+
+    // 拖放：把发票文件或压缩包直接拖进虚线框
+    $('fileBox').addEventListener('dragover', (e) => {
+      e.preventDefault()
+      $('fileBox').style.borderColor = '#f45c00'
+      $('fileBox').style.background = '#fff0e4'
+    })
+    $('fileBox').addEventListener('dragleave', () => {
+      $('fileBox').style.borderColor = ''
+      $('fileBox').style.background = ''
+    })
+    $('fileBox').addEventListener('drop', async (e) => {
+      e.preventDefault()
+      $('fileBox').style.borderColor = ''
+      $('fileBox').style.background = ''
+      await collectFiles(e.dataTransfer && e.dataTransfer.files)
+    })
+
+    $('btnScan').addEventListener('click', recognize)
+    $('btnRun').addEventListener('click', runArchive)
+    $('btnZip').addEventListener('click', runZip)
+    $('btnClear').addEventListener('click', clearAll)
+    $('optOnlyRed').addEventListener('change', render)
+    $('optPrefix').addEventListener('input', render)
+    $('optBeRedPrefix').addEventListener('input', render)
+  </script>
+</body>
+
+</html>
