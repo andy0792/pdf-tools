@@ -150,8 +150,10 @@
     }
     /* About 折叠面板：置于图标行上方，靠 max-height 向上伸缩，默认收起 */
     .about-panel {
-      max-width: 660px;
+      /* 正文列加宽到 960px，长句一行能容更多字，整体高度随之变矮 */
+      max-width: 960px;
       margin: 0 auto;
+      padding: 0 8px;
       max-height: 0;
       opacity: 0;
       overflow: hidden;
@@ -319,7 +321,7 @@
   </div>
   <script>
     /**
-     * 山塘居(Shantangju) 壳层页【开发调试版 index-dev.html / 壳层 v05-dev】
+     * 山塘居(Shantangju) 壳层页【开发调试版 index-dev.html / 壳层 v06-dev】
      * @description Tab 切换控制器：iframe 装载子工具页，全部本地运行，不上传文件
      * @returns {void}
      */
