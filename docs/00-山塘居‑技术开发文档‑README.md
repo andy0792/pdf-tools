@@ -385,12 +385,12 @@ https://fastly.jsdelivr.net/npm/pdfjs-dist@3.11.174/cmaps/
 
 | 文件 | 版本 | 用途说明 | 被哪些基线工具使用 |
 | --- | --- | --- | --- |
-| `vue.global.prod.js` | Vue3 生产版 | UI 框架，页面组件渲染 | 01‑pdf‑split‑tool.html、02‑pdf‑merge‑tool.html、04‑pdf‑contract‑ledger‑gen.html |
+| `vue.global.prod.js` | Vue3 生产版 | UI 框架，页面组件渲染 | 01‑pdf‑split‑tool.html、02‑pdf‑merge‑tool.html |
 | `pdf-lib.min.js` | 1.17.1 | PDF 生成、分割、合并、页面复制；生成全新 PDF 文档 | 01‑pdf‑split‑tool.html、02‑pdf‑merge‑tool.html |
 | `jszip.min.js` | 3.10.1 | ZIP 压缩 / 解压；OFD 文件解析（OFD 本质 zip 包）；打包输出 ZIP 结果包 | 03‑invoice‑red‑letter‑sorter.html、06‑red‑letter‑invoice‑sort‑rename.html、05‑pdf‑invoice‑stat‑tool.html |
 | `pdf.min.js` | 3.11.174 | pdf.js 主库，读取 PDF、提取 PDF 文本内容，用于发票解析 | 06‑red‑letter‑invoice‑sort‑rename.html、05‑pdf‑invoice‑stat‑tool.html |
 | `pdf.worker.min.js` | 3.11.174 | pdf.js 后台工作线程，分担解析 CPU 运算，防止页面卡死；**必须和 pdf.min.js 同版本** | 06‑red‑letter‑invoice‑sort‑rename.html、05‑pdf‑invoice‑stat‑tool.html |
-| `cmaps/*.bcmap` | 3.11.174 | PDF 字符映射表，【方案 B 保守精简】仅保留 4 份简体中文横向映射：`78‑H.bcmap`、`Adobe‑GB1‑UCS2.bcmap`、`UniGB‑UTF8‑H.bcmap`、`UniGB‑UTF16‑H.bcmap`；竖排、繁体、日韩映射全部移除；竖排 / 繁体 PDF 会文字提取乱码。🔍原始完整资源溯源（仅维护备查，代码禁止访问）：`https://fastly.jsdelivr.net/npm/pdfjs-dist@3.11.174/cmaps/` | 06‑red‑letter‑invoice‑sort‑rename.html、05‑pdf‑invoice‑stat‑tool.html |
+| `cmaps/*.bcmap` | 3.11.174 | PDF 字符映射表，**保守精简：仅保留 4 份简体中文横向映射**：`78‑H.bcmap`、`Adobe‑GB1‑UCS2.bcmap`、`UniGB‑UTF8‑H.bcmap`、`UniGB‑UTF16‑H.bcmap`；竖排、繁体、日韩映射全部移除；竖排 / 繁体 PDF 会文字提取乱码。🔍原始完整资源溯源（仅维护备查，代码禁止访问）：`https://fastly.jsdelivr.net/npm/pdfjs-dist@3.11.174/cmaps/` | 06‑red‑letter‑invoice‑sort‑rename.html、05‑pdf‑invoice‑stat‑tool.html |
 | `xlsx.full.min.js` | 0.18.5 | SheetJS，导出`.xlsx`/`.csv`电子表格台账 | 04‑pdf‑contract‑ledger‑gen.html、05‑pdf‑invoice‑stat‑tool.html |
 | `cropper.min.js`  `cropper.min.css` | — | 图片裁剪组件 | 当前 6 个基线工具未使用；预留给后续实验工具 |
 
@@ -398,24 +398,26 @@ https://fastly.jsdelivr.net/npm/pdfjs-dist@3.11.174/cmaps/
 
 ### 第三方JS依赖库本地化改造现状和进度
 
-> 
-> 当前改造前状态：部分工具动态加载逻辑仍然带有 CDN 兜底 fallback；本地 lib 加载失败会自动访问公网，无法做到完全离线。
+> 当前状态：03、04 已完成改造；05、06 仍存在动态加载逻辑带有 CDN 兜底 fallback；本地 lib 加载失败会自动访问公网，无法做到完全离线。
+> lib 资源备注：**cmaps 做保守精简，仅保留 4 个简体中文横向 bcmap，剔除竖排、繁体、日韩字符映射文件；bcmap 文件版本必须与 pdf.js 严格对齐 `3.11.174`**。
 
 表格
 
-| 工具 HTML 文件名 | 用到第三方库 | lib 资源是否完整就位 | CDN现状 | 改造进度 |
+| 工具 HTML 文件名 | 用到第三方库 | lib 资源是否完整就位 | CDN 现状 | 改造进度 |
 | --- | --- | --- | --- | --- |
-| 01‑pdf‑split‑tool.html | vue + pdf‑lib | ✅ | CDN script 已注释，静态读取本地 lib | 无需代码改动；复核不要解开注释的 CDN 代码 |
-| 02‑pdf‑merge‑tool.html | vue + pdf‑lib | ✅ | CDN script 已注释，静态读取本地 lib | 无需代码改动；复核不要解开注释的 CDN 代码 |
-| 03‑invoice‑red‑letter‑sorter.html | JSZip | ✅ | JSZip 动态加载数组存在 CDN 兜底 | 删除 CDN 回退源；加载失败直接提示本地 lib 缺失 |
-| 04‑pdf‑contract‑ledger‑gen.html | vue + xlsx | ✅ | xlsx 动态加载数组带 CDN 兜底 | 删除 xlsx 全部 CDN 回退源；报错提示本地 lib 缺失 |
-| 05‑pdf‑invoice‑stat‑tool.html | pdf.js + JSZip + xlsx | ✅全部就位 | JSZip、pdf.js、xlsx 全部配置 CDN 兜底；cmap 使用外网地址 | 1. 删除全部 CDN 兜底源2. 修正`PDF_CMAP_BASE`指向本地`./lib/cmaps/`⚠️cmaps bcmap 版本必须与 pdf.js 版本严格对齐 3.11.174 |
-| 06‑red‑letter‑invoice‑sort‑rename.html | JSZip + pdf.js（主 + worker+cmaps） | ✅全部就位 | JSZip、pdf.js 均带 CDN 兜底；`PDF_CMAP_BASE`配置为外网 https 地址 | 1. 删除全部 CDN 兜底源2. 修正`PDF_CMAP_BASE`指向本地`./lib/cmaps/`⚠️cmaps bcmap 版本必须与 pdf.js 版本严格对齐 3.11.174 |
+| 01‑pdf‑split‑tool.html | vue + pdf‑lib | ✅ | CDN script 已注释，静态读取本地 lib | ✅完成；无需代码改动；复核不要解开注释的 CDN 代码 |
+| 02‑pdf‑merge‑tool.html | vue + pdf‑lib | ✅ | CDN script 已注释，静态读取本地 lib | ✅完成；无需代码改动；复核不要解开注释的 CDN 代码 |
+| 03‑invoice‑red‑letter‑sorter.html | JSZip | ✅ | CDN script 已注释，静态读取本地 lib | ✅完成；移除动态加载与 CDN 兜底；加载失败提示本地 lib 文件缺失 |
+| 04‑pdf‑contract‑ledger‑gen.html | xlsx | ✅ | CDN script 已注释，静态读取本地 lib | ✅完成；移除动态加载与 CDN 兜底；加载失败提示本地 lib 文件缺失 |
+| 05‑pdf‑invoice‑stat‑tool.html | pdf.js + JSZip + xlsx | ✅全部就位（cmaps 保守精简，仅保留 4 个简体中文横向 bcmap） | JSZip、pdf.js、xlsx 全部配置 CDN 兜底；cmap 使用外网地址 | ⏳待改造1. 删除全部 CDN 兜底源2. 修正`PDF_CMAP_BASE`指向本地`./lib/cmaps/`⚠️cmaps bcmap 版本必须与 pdf.js 版本严格对齐 3.11.174 |
+| 06‑red‑letter‑invoice‑sort‑rename.html | JSZip + pdf.js（主 + worker+cmaps） | ✅全部就位（cmaps 保守精简，仅保留 4 个简体中文横向 bcmap） | JSZip、pdf.js 均带 CDN 兜底；`PDF_CMAP_BASE`配置为外网 https 地址 | ⏳待改造1. 删除全部 CDN 兜底源2. 修正`PDF_CMAP_BASE`指向本地`./lib/cmaps/`⚠️cmaps bcmap 版本必须与 pdf.js 版本严格对齐 3.11.174 |
 
-
+> 
 > 备注：
+> 
 > 
 > - `01/02 pdf分割合并`只依赖`vue + pdf‑lib`，不依赖 pdf.js、jszip、xlsx。
 > - `03‑invoice‑red‑letter‑sorter.html`（纯红冲分拣）只依赖`jszip.min.js`，**不依赖 pdf.js、xlsx、vue**。
+> - `04‑pdf‑contract‑ledger‑gen.html`仅依赖`xlsx.full.min.js`，不依赖 Vue。
 > - cmaps 维护约束：所有 bcmap 必须和 pdf.js 版本严格一致；升级 pdf.js 版本，cmaps 内 4 个 bcmap 要同步从上面溯源地址下载替换。
 > - 内网离线部署：本集合覆盖国内绝大多数简体中文财审 PDF；遇到竖排、繁体 PDF 文字提取乱码，提示用户打印另存普通文字版 PDF 再导入。

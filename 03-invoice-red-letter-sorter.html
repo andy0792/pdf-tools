@@ -4,6 +4,12 @@
 <head>
   <meta charset="UTF-8">
   <title>发票红冲分拣工具 | Red Letter Invoice Sort &amp; Split Utility</title>
+  <!-- 本地第三方库：JSZip 负责解包 OFD/.zip 与打包下载；离线读取，不做公网回退 -->
+  <script src="./lib/jszip.min.js"></script>
+  <!-- 原 CDN 引入已停用，仅留档备查，请勿解开注释
+  <script src="https://fastly.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  -->
   <style>
     * {
       box-sizing: border-box;
@@ -149,6 +155,41 @@
       background: #fff;
       color: #374151;
       border: 1px solid #d3d6dc;
+    }
+
+    /* ===== 核心两步（识别 → 打包下载）：同一套动作的专属配色 =====
+       初始一色（深蓝，同表头），每走完一步转绿并加 ✓；两步走完整组统一为绿色。
+       与 清空全部 / 选择输出文件夹并执行 等白底按钮形成明确区分。 */
+    .btn.step {
+      background: #2c5282;
+    }
+
+    .btn.step:hover:not(:disabled) {
+      background: #24456b;
+    }
+
+    .btn.step:disabled {
+      background: #a9b8cc;
+      color: #f7f9fc;
+    }
+
+    .btn.step.done {
+      background: #15803d;
+    }
+
+    .btn.step.done:hover:not(:disabled) {
+      background: #116632;
+    }
+
+    .btn.step.done:disabled {
+      background: #8cbca2;
+      color: #f4fbf7;
+    }
+
+    .btn.step.done::before {
+      content: "✓";
+      margin-right: 6px;
+      font-weight: 700;
     }
 
     .btn-ghost:hover {
@@ -484,8 +525,8 @@
     </div>
 
     <div class="toolbar row">
-      <button class="btn" id="btnScan" disabled>开始批量识别</button>
-      <button class="btn btn-ghost" id="btnZip" disabled>打包下载 ZIP</button>
+      <button class="btn step" id="btnScan" disabled>开始批量识别</button>
+      <button class="btn step" id="btnZip" disabled>打包下载 ZIP</button>
       <span class="tip" id="fileTip">尚未选择文件</span>
       <button class="btn btn-ghost" id="btnClear" style="margin-left:auto">清空全部</button>
     </div>
@@ -571,6 +612,16 @@
 
     const $ = (id) => document.getElementById(id)
 
+    /**
+     * 同步核心两步按钮的配色：未做=深蓝、已做=绿色加 ✓，两步走完整组统一为绿色
+     * 只切 class，不改文案与禁用逻辑，识别 / 打包过程中的按钮文字由各自流程控制
+     * @returns {void}
+     */
+    function syncFlow() {
+      $('btnScan').classList.toggle('done', state.flowScan)
+      $('btnZip').classList.toggle('done', state.flowOut)
+    }
+
     const fileInput = $('fileInput')
     const tbody = $('tbody')
     const logBox = $('logBox')
@@ -588,7 +639,9 @@
     const state = {
       files: [],      // 待识别文件：{ name, ext, file }
       invoices: [],   // 归组后的发票明细
-      busy: false     // 识别 / 分拣 / 打包进行中
+      flowScan: false, // 核心两步进度：① 已识别
+      flowOut: false,  // ② 已输出（打包下载或写盘）
+      busy: false      // 识别 / 分拣 / 打包进行中
     }
 
     /**
@@ -749,41 +802,13 @@
       }
     }
 
-    /** JSZip 资源地址：本地 lib 优先，CDN 兜底 */
-    const JSZIP_SOURCES = [
-      './lib/jszip.min.js',
-      'https://fastly.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js',
-      'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js'
-    ]
-
-    /**
-     * 动态加载外部脚本
-     * @param {string} src 地址
-     * @returns {Promise<void>} 加载结果
-     */
-    function loadScript(src) {
-      return new Promise((resolve, reject) => {
-        const s = document.createElement('script')
-        s.src = src
-        s.onload = resolve
-        s.onerror = reject
-        document.head.appendChild(s)
-      })
-    }
-
     /**
      * 确保 JSZip 可用（解包 OFD、解包 .zip 输入、打包下载都依赖它）
+     * JSZip 已由 <head> 中 ./lib/jszip.min.js 静态引入；本工具离线运行，不再动态加载、不访问公网 CDN
      * @returns {Promise<boolean>} 是否可用
      */
     async function ensureJSZip() {
-      if (window.JSZip) return true
-      for (const url of JSZIP_SOURCES) {
-        try {
-          await loadScript(url)
-          if (window.JSZip) return true
-        } catch (e) { /* 换下一个源 */ }
-      }
-      return false
+      return !!window.JSZip
     }
 
     /**
@@ -953,6 +978,9 @@
       state.busy = true
       $('btnScan').disabled = true
       $('btnScan').textContent = '识别中…'
+      // 重新识别时第①步回到未完成色，避免旧结果仍显示 ✓
+      state.flowScan = false
+      syncFlow()
       clearLog()
       // 每次识别重置「被冲销蓝票」集合，避免多次识别叠加脏数据
       beRedNoSet.clear()
@@ -1057,6 +1085,8 @@
       $('btnScan').textContent = '重新识别'
       $('btnScan').disabled = false
       $('fileTip').textContent = `已识别 ${list.length} 张发票（${state.files.length} 个文件）`
+      state.flowScan = true
+      syncFlow()
     }
 
     /**
@@ -1332,6 +1362,8 @@
 
         logLine('')
         logLine(`✅ 分拣完成：正常票 ${copied} 个文件进三格式目录，红冲相关 ${redSaved} 个文件进「红冲发票」（其中被冲销蓝票 ${beRedSaved} 个）。`)
+        state.flowOut = true
+        syncFlow()
         if (failed) logLine(`⚠️ 有 ${failed} 个文件写入失败，请检查是否同名占用或被其他程序打开。`, 'log-warn')
       } catch (e) {
         logLine('执行失败：' + (e && e.message ? e.message : e), 'log-error')
@@ -1380,7 +1412,7 @@
 
       try {
         const ok = await ensureJSZip()
-        if (!ok) { logLine('JSZip 加载失败，请检查网络后重试。', 'log-error'); return }
+        if (!ok) { logLine('本地解压库 JSZip 未就绪：请确认 ./lib/jszip.min.js 是否完整。', 'log-error'); return }
 
         const zip = new JSZip()
         const root = zip.folder('发票红冲分拣')
@@ -1432,6 +1464,8 @@
         download(blob, `发票红冲分拣-${stampToday()}.zip`)
         logLine(`✅ 已打包 ${count} 个文件：正常票按 PDF / OFD / XML 分目录，红冲相关 ${redCount} 个文件进「红冲发票」。【重要提示】Windows 自带解压无法打开，右键属性 → 勾选【解除锁定】，再使用 WPS 解压、7‑Zip 解压。`)
         if (beRedCount) logLine(`ℹ️ 其中被冲销蓝票 ${beRedCount} 个文件，与红字票同放在「红冲发票」。`, 'log-dim')
+        state.flowOut = true
+        syncFlow()
       } catch (e) {
         logLine('打包失败：' + (e && e.message ? e.message : e), 'log-error')
       } finally {
@@ -1451,6 +1485,9 @@
       if (!confirm('确定清空已选择的文件与识别结果？源文件不会被删除。')) return
       state.files = []
       state.invoices = []
+      state.flowScan = false
+      state.flowOut = false
+      syncFlow()
       beRedNoSet.clear()
       clearLog()
       $('fileTip').textContent = '尚未选择文件'

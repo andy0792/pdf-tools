@@ -4,6 +4,12 @@
 <head>
   <meta charset="UTF-8">
   <title>PDF 合同台账生成工具</title>
+  <!-- 本地第三方库：SheetJS 负责导出 Excel；离线读取，不做公网回退 -->
+  <script src="./lib/xlsx.full.min.js"></script>
+  <!-- 原 CDN 引入已停用，仅留档备查，请勿解开注释
+  <script src="https://fastly.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  -->
   <style>
     * {
       box-sizing: border-box;
@@ -877,43 +883,12 @@
     }
 
     /**
-     * Excel 解析库（SheetJS）加载地址：优先本地 lib，失败依次切换两个 CDN 镜像容灾
-     * 离线使用时把 xlsx.full.min.js 放到 ./lib/ 目录即可；在线时由 CDN 自动兜底
-     */
-    const XLSX_SOURCES = [
-      './lib/xlsx.full.min.js',
-      'https://fastly.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js',
-      'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'
-    ]
-
-    /**
-     * 动态加载外部 JS 脚本
-     * @param {string} src 脚本地址
-     * @returns {Promise<void>} 加载成功 resolve，失败 reject
-     */
-    function loadScript(src) {
-      return new Promise((resolve, reject) => {
-        const s = document.createElement('script')
-        s.src = src
-        s.onload = resolve
-        s.onerror = reject
-        document.head.appendChild(s)
-      })
-    }
-
-    /**
-     * 按需确保 SheetJS 库可用：已加载直接返回；否则按本地 → 主 CDN → 备 CDN 顺序尝试
-     * @returns {Promise<boolean>} true 加载成功，false 全部源失败
+     * 按需确保 SheetJS 库可用（Excel 导出依赖）
+     * SheetJS 已由 <head> 中 ./lib/xlsx.full.min.js 静态引入；本工具离线运行，不再动态加载、不访问公网 CDN
+     * @returns {Promise<boolean>} true 可用，false 本地库缺失
      */
     async function ensureXlsx() {
-      if (window.XLSX) return true
-      for (const url of XLSX_SOURCES) {
-        try {
-          await loadScript(url)
-          if (window.XLSX) return true
-        } catch (e) { /* 当前源失败，继续尝试下一个 */ }
-      }
-      return false
+      return !!window.XLSX
     }
 
     /**
@@ -925,7 +900,7 @@
 
       const ok = await ensureXlsx()
       if (!ok) {
-        alert('Excel 库加载失败：请检查网络，或将 xlsx.full.min.js 放到本地 ./lib/ 目录后重试。')
+        alert('本地 Excel 库 SheetJS 未就绪：请确认 ./lib/xlsx.full.min.js 是否完整后重试。')
         return
       }
 
