@@ -4,6 +4,17 @@
 <head>
   <meta charset="UTF-8">
   <title>发票分拣红冲重命名 | Red-Letter-Invoice Sort-Rename Utility</title>
+  <!-- 本地第三方库：JSZip 解包 OFD/.zip 与打包；pdf.js 解析 PDF 文字层；离线读取，不做公网回退 -->
+  <script src="./lib/jszip.min.js"></script>
+  <script src="./lib/pdf.min.js"></script>
+  <script>
+    // pdf.js 主库已静态引入，worker 指向同级 lib 目录；worker 创建失败时 pdf.js 自动退回主线程解析
+    if (window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc = './lib/pdf.worker.min.js'
+  </script>
+  <!-- 原 CDN 引入已停用，仅留档备查，请勿解开注释
+  <script src="https://fastly.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+  <script src="https://fastly.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
+  -->
   <style>
     * {
       box-sizing: border-box;
@@ -975,43 +986,12 @@
     }
 
     /**
-     * 懒加载 JSZip（读取 OFD 内嵌 XML 与 ZIP 打包用），本地 lib 优先，CDN 兜底
+     * 确保 JSZip 可用（读取 OFD 内嵌 XML 与 ZIP 打包用）
+     * JSZip 已由 <head> 中 ./lib/jszip.min.js 静态引入；本工具离线运行，不再动态加载、不访问公网 CDN
      * @returns {Promise<boolean>} 是否可用
      */
-    const JSZIP_SOURCES = [
-      './lib/jszip.min.js',
-      'https://fastly.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js',
-      'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js'
-    ]
-
-    /**
-     * 动态加载外部脚本
-     * @param {string} src 地址
-     * @returns {Promise<void>}
-     */
-    function loadScript(src) {
-      return new Promise((resolve, reject) => {
-        const s = document.createElement('script')
-        s.src = src
-        s.onload = resolve
-        s.onerror = reject
-        document.head.appendChild(s)
-      })
-    }
-
-    /**
-     * 确保 JSZip 可用
-     * @returns {Promise<boolean>}
-     */
     async function ensureJSZip() {
-      if (window.JSZip) return true
-      for (const url of JSZIP_SOURCES) {
-        try {
-          await loadScript(url)
-          if (window.JSZip) return true
-        } catch (e) { /* 换下一个源 */ }
-      }
-      return false
+      return !!window.JSZip
     }
 
     /**
@@ -1807,7 +1787,7 @@
 
       try {
         const ok = await ensureJSZip()
-        if (!ok) { logLine('JSZip 加载失败，请检查网络后重试。', 'log-error'); return }
+        if (!ok) { logLine('本地解压库 JSZip 未就绪：请确认 ./lib/jszip.min.js 是否完整。', 'log-error'); return }
 
         const zip = new JSZip()
         const root = zip.folder('发票红冲分拣与重命名')
@@ -1913,41 +1893,18 @@
     // ========== PDF 通路：导出「发票号码 → 新名称」映射 ==========
 
     /**
-     * pdf.js 资源地址：本地 ./lib 优先，其次 jsDelivr 主源、cdnjs 备源
-     * lib 与 worker 一一对应，加载哪个源就用同序号 worker
+     * pdf.js 中文字体映射表地址：**第二期待改造项**，当前仍走公网 CDN
+     * 后续改为 './lib/cmaps/' 后即可彻底离线；cMapPacked: true 保持不变
      */
-    /** pdf.js 中文字体映射表地址（缺省时部分中文 PDF 取不到文字） */
     const PDF_CMAP_BASE = 'https://fastly.jsdelivr.net/npm/pdfjs-dist@3.11.174/cmaps/'
 
-    const PDF_SOURCES = {
-      lib: [
-        './lib/pdf.min.js',
-        'https://fastly.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js',
-        'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js'
-      ],
-      worker: [
-        './lib/pdf.worker.min.js',
-        'https://fastly.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js',
-        'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/build/pdf.worker.min.js'
-      ]
-    }
-
     /**
-     * 确保 pdf.js 可用，并把 worker 指向与主库同源的地址
-     * @returns {Promise<boolean>} true 表示库已就绪，false 表示全部源加载失败
+     * 确保 pdf.js 可用（主库由 <head> 静态引入，worker 已指向 ./lib/pdf.worker.min.js）
+     * 本工具离线运行，不再动态加载、不访问公网 CDN
+     * @returns {Promise<boolean>} true 表示库已就绪，false 表示本地 lib 缺失
      */
     async function ensurePdfjs() {
-      if (window.pdfjsLib) return true
-      for (let i = 0; i < PDF_SOURCES.lib.length; i++) {
-        try {
-          await loadScript(PDF_SOURCES.lib[i])
-          if (window.pdfjsLib) {
-            pdfjsLib.GlobalWorkerOptions.workerSrc = PDF_SOURCES.worker[i]
-            return true
-          }
-        } catch (e) { /* 当前源失败，换下一个 */ }
-      }
-      return false
+      return !!window.pdfjsLib
     }
 
     /**
@@ -2135,7 +2092,7 @@
 
       const noCount = state.pdfRows.filter(r => !r.no).length
       logLine(`✅ PDF 解析完成：${done} 个文件。`)
-      if (engineFailCount) logLine(`❌ PDF 引擎加载失败（${engineFailCount} 个文件未解析）：网络受限时请把 pdf.min.js 与 pdf.worker.min.js 放到同目录 lib/ 下。`, 'log-error')
+      if (engineFailCount) logLine(`❌ PDF 引擎未就绪（${engineFailCount} 个文件未解析）：请确认 lib/ 下的 pdf.min.js 与 pdf.worker.min.js 是否完整。`, 'log-error')
       const fromNameCount = state.pdfRows.filter(r => r.noFromFileName).length
       if (fromNameCount) logLine(`ℹ️ 有 ${fromNameCount} 个 PDF 票面取不到号码，已按文件名取号（表格中标注「取自文件名」）。`, 'log-dim')
       if (noTextCount) {
