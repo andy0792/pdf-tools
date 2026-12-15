@@ -27,6 +27,8 @@
 - [8. 浏览器兼容说明](#8-%E6%B5%8F%E8%A7%88%E5%99%A8%E5%85%BC%E5%AE%B9%E8%AF%B4%E6%98%8E)
 - [9. 仓库与版本管理](#9-%E4%BB%93%E5%BA%93%E4%B8%8E%E7%89%88%E6%9C%AC%E7%AE%A1%E7%90%86)
 - [10. 项目待办清单](#10-%E9%A1%B9%E7%9B%AE%E5%BE%85%E5%8A%9E%E6%B8%85%E5%8D%95)
+- [11. 第三方依赖本地化改造，实现内网离线可用](#11-%E7%AC%AC%E4%B8%89%E6%96%B9%E4%BE%9D%E8%B5%96%E6%9C%AC%E5%9C%B0%E5%8C%96%E6%94%B9%E9%80%A0%E5%AE%9E%E7%8E%B0%E5%86%85%E7%BD%91%E7%A6%BB%E7%BA%BF%E5%8F%AF%E7%94%A8)
+
 
 ---
 
@@ -332,3 +334,88 @@ fix(05‑tool): 修复项目开票汇总导出Excel小数精度丢失问题
 - 📋 制作功能演示视频，用于项目宣发
 - 📋 主动引流，扩大项目曝光
 
+
+
+## 11. **lib/第三方JS依赖库本地化改造，实现内网离线可用**
+
+### lib/ 目录树
+
+```
+./pdf‑tools/lib/
+├─ vue.global.prod.js          # Vue3 生产版 UI组件渲染；版本跟随现有基线
+├─ pdf-lib.min.js              # 1.17.1｜PDF分割、合并、生成新PDF
+├─ jszip.min.js                # 3.10.1｜ZIP解压/打包、OFD容器解析
+├─ pdf.min.js                  # 3.11.174｜pdf.js主库，PDF文本提取【cmaps必须同版本】
+├─ pdf.worker.min.js           # 3.11.174｜pdf.js后台工作线程，必须和pdf.min.js版本完全一致
+├─ xlsx.full.min.js            # 0.18.5｜SheetJS，导出xlsx/csv台账
+├─ cropper.min.js              # 图片裁剪组件，基线工具暂未使用，预留实验功能
+├─ cropper.min.css             # 裁剪组件样式，基线工具暂未使用
+└─ cmaps/                      # pdfjs‑dist@3.11.174 字符映射表【方案B精简版】
+   ├─ 78‑H.bcmap               # GB‑2312 简体中文横向，国内发票最高频
+   ├─ Adobe‑GB1‑UCS2.bcmap     # GB1大字符集UCS2，数电发票高频
+   ├─ UniGB‑UTF8‑H.bcmap       # GB Uni‑UTF8 简体中文横向
+   └─ UniGB‑UTF16‑H.bcmap      # GB Uni‑UTF16 简体中文横向
+```
+
+
+#### cmaps 资源裁剪说明（pdfjs‑dist@3.11.174）
+
+> 
+> - 业务场景面向内地财审，主要处理简体中文发票、合同 PDF。
+> - cmaps 目录存放 pdf.js 二进制字符映射 bcmap 文件，用于 CID 编码字体 PDF 的文字提取。
+> - 保留文件集合：`78‑H.bcmap`、`Adobe‑GB1‑UCS2.bcmap`、`UniGB‑UTF8‑H.bcmap`、`UniGB‑UTF16‑H.bcmap`。
+> - 删除对象：全部竖排 V 后缀、繁体 CNS1、日文、韩文相关 bcmap，减少维护与仓库体积。
+> - 能力边界：竖排中文、繁体中文 PDF 会出现文字提取乱码；cmaps 仅保留 4 个简体中文横向 bcmap；**竖排、繁体、日韩映射全部移除**；竖排 / 繁体 PDF 会出现文字提取乱码。
+> - 代码配置不改动：`PDF_CMAP_BASE = "./lib/cmaps/"`。
+> - 🔗资源溯源（**仅维护补文件用，程序不访问**）：`https://fastly.jsdelivr.net/npm/pdfjs-dist@3.11.174/cmaps/`
+> - 强约束：cmaps 内 bcmap 必须和 pdf.js 主库版本严格匹配，升级 pdf.js 时这 4 个文件需要同步替换。所有 bcmap 文件版本必须严格对齐 `pdf.min.js` / `pdf.worker.min.js` 版本 `3.11.174`，版本混用中文提取直接乱码。
+> - 下面记录原始 CDN 溯源地址，用于后续补文件、版本升级对照，**代码运行时禁止访问该外网地址**，代码配置固定使用本地路径 `PDF_CMAP_BASE = "./lib/cmaps/"`。
+> - 原始 cmaps 完整包下载源：`https://fastly.jsdelivr.net/npm/pdfjs-dist@3.11.174/cmaps/` 
+
+#### 📎 cmaps 完整原始包 CDN 地址（用来找回缺失 bcmap、对比新版本）
+
+```
+https://fastly.jsdelivr.net/npm/pdfjs-dist@3.11.174/cmaps/
+```
+
+
+### lib/ 本地第三方 JS 依赖库
+
+表格
+
+| 文件 | 版本 | 用途说明 | 被哪些基线工具使用 |
+| --- | --- | --- | --- |
+| `vue.global.prod.js` | Vue3 生产版 | UI 框架，页面组件渲染 | 01‑pdf‑split‑tool.html、02‑pdf‑merge‑tool.html、04‑pdf‑contract‑ledger‑gen.html |
+| `pdf-lib.min.js` | 1.17.1 | PDF 生成、分割、合并、页面复制；生成全新 PDF 文档 | 01‑pdf‑split‑tool.html、02‑pdf‑merge‑tool.html |
+| `jszip.min.js` | 3.10.1 | ZIP 压缩 / 解压；OFD 文件解析（OFD 本质 zip 包）；打包输出 ZIP 结果包 | 03‑invoice‑red‑letter‑sorter.html、06‑red‑letter‑invoice‑sort‑rename.html、05‑pdf‑invoice‑stat‑tool.html |
+| `pdf.min.js` | 3.11.174 | pdf.js 主库，读取 PDF、提取 PDF 文本内容，用于发票解析 | 06‑red‑letter‑invoice‑sort‑rename.html、05‑pdf‑invoice‑stat‑tool.html |
+| `pdf.worker.min.js` | 3.11.174 | pdf.js 后台工作线程，分担解析 CPU 运算，防止页面卡死；**必须和 pdf.min.js 同版本** | 06‑red‑letter‑invoice‑sort‑rename.html、05‑pdf‑invoice‑stat‑tool.html |
+| `cmaps/*.bcmap` | 3.11.174 | PDF 字符映射表，【方案 B 保守精简】仅保留 4 份简体中文横向映射：`78‑H.bcmap`、`Adobe‑GB1‑UCS2.bcmap`、`UniGB‑UTF8‑H.bcmap`、`UniGB‑UTF16‑H.bcmap`；竖排、繁体、日韩映射全部移除；竖排 / 繁体 PDF 会文字提取乱码。🔍原始完整资源溯源（仅维护备查，代码禁止访问）：`https://fastly.jsdelivr.net/npm/pdfjs-dist@3.11.174/cmaps/` | 06‑red‑letter‑invoice‑sort‑rename.html、05‑pdf‑invoice‑stat‑tool.html |
+| `xlsx.full.min.js` | 0.18.5 | SheetJS，导出`.xlsx`/`.csv`电子表格台账 | 04‑pdf‑contract‑ledger‑gen.html、05‑pdf‑invoice‑stat‑tool.html |
+| `cropper.min.js`  `cropper.min.css` | — | 图片裁剪组件 | 当前 6 个基线工具未使用；预留给后续实验工具 |
+
+
+
+### 第三方JS依赖库本地化改造现状和进度
+
+> 
+> 当前改造前状态：部分工具动态加载逻辑仍然带有 CDN 兜底 fallback；本地 lib 加载失败会自动访问公网，无法做到完全离线。
+
+表格
+
+| 工具 HTML 文件名 | 用到第三方库 | lib 资源是否完整就位 | CDN现状 | 改造进度 |
+| --- | --- | --- | --- | --- |
+| 01‑pdf‑split‑tool.html | vue + pdf‑lib | ✅ | CDN script 已注释，静态读取本地 lib | 无需代码改动；复核不要解开注释的 CDN 代码 |
+| 02‑pdf‑merge‑tool.html | vue + pdf‑lib | ✅ | CDN script 已注释，静态读取本地 lib | 无需代码改动；复核不要解开注释的 CDN 代码 |
+| 03‑invoice‑red‑letter‑sorter.html | JSZip | ✅ | JSZip 动态加载数组存在 CDN 兜底 | 删除 CDN 回退源；加载失败直接提示本地 lib 缺失 |
+| 04‑pdf‑contract‑ledger‑gen.html | vue + xlsx | ✅ | xlsx 动态加载数组带 CDN 兜底 | 删除 xlsx 全部 CDN 回退源；报错提示本地 lib 缺失 |
+| 05‑pdf‑invoice‑stat‑tool.html | pdf.js + JSZip + xlsx | ✅全部就位 | JSZip、pdf.js、xlsx 全部配置 CDN 兜底；cmap 使用外网地址 | 1. 删除全部 CDN 兜底源2. 修正`PDF_CMAP_BASE`指向本地`./lib/cmaps/`⚠️cmaps bcmap 版本必须与 pdf.js 版本严格对齐 3.11.174 |
+| 06‑red‑letter‑invoice‑sort‑rename.html | JSZip + pdf.js（主 + worker+cmaps） | ✅全部就位 | JSZip、pdf.js 均带 CDN 兜底；`PDF_CMAP_BASE`配置为外网 https 地址 | 1. 删除全部 CDN 兜底源2. 修正`PDF_CMAP_BASE`指向本地`./lib/cmaps/`⚠️cmaps bcmap 版本必须与 pdf.js 版本严格对齐 3.11.174 |
+
+
+> 备注：
+> 
+> - `01/02 pdf分割合并`只依赖`vue + pdf‑lib`，不依赖 pdf.js、jszip、xlsx。
+> - `03‑invoice‑red‑letter‑sorter.html`（纯红冲分拣）只依赖`jszip.min.js`，**不依赖 pdf.js、xlsx、vue**。
+> - cmaps 维护约束：所有 bcmap 必须和 pdf.js 版本严格一致；升级 pdf.js 版本，cmaps 内 4 个 bcmap 要同步从上面溯源地址下载替换。
+> - 内网离线部署：本集合覆盖国内绝大多数简体中文财审 PDF；遇到竖排、繁体 PDF 文字提取乱码，提示用户打印另存普通文字版 PDF 再导入。
