@@ -84,7 +84,7 @@
 ├─ index‑dev.html                 # 开发外壳，头部带 DEV 标识；全部正式 + 实验 Tab
 ├─ lib/                           # 本地第三方 JS 库
 ├─ docs/                          # 全部附属文档存放目录
-│  └─ 山塘居‑技术开发文档‑README.md
+│  └─ 00-山塘居‑技术开发文档‑README.md
 ├─ 01‑03‑pdf‑split‑tool.html
 ├─ 01‑04‑pdf‑split‑tool.html
 ├─ 01‑pdf‑split‑tool.html         # 当前基线稳定副本，tab‑bar data‑src 指向此文件
@@ -105,17 +105,6 @@
 ├─ 06‑04‑red‑letter‑invoice‑sort‑rename.html
 ├─ 06‑05‑red‑letter‑invoice‑sort‑rename.html
 ├─ 06‑red‑letter‑invoice‑sort‑rename.html         # 当前基线稳定副本，tab‑bar data‑src 指向此文件
-├─ 07‑01‑pdf‑to‑word‑tool.html
-├─ 07‑02‑pdf‑to‑word‑tool.html
-├─ 07‑pdf‑to‑word‑tool.html
-├─ 08‑pdf‑compress‑tool.html
-├─ 09‑pdf‑remove‑watermark‑tool.html
-├─ 10‑02‑id‑photo‑tool.html
-├─ 10‑01‑id‑photo‑tool.html
-├─ 10‑id‑photo‑tool.html
-├─ 11‑01‑gaokao‑rk‑spindle‑gen.html
-├─ 11‑02‑gaokao‑rk‑spindle‑gen.html
-├─ 11‑gaokao‑rk‑spindle‑gen.html
 ├─ qrcode.png                     # About 面板公众号二维码
 ├─ README.md                     # 根目录，对外普通用户总文档
 └─ LICENSE
@@ -294,7 +283,7 @@ fix(05‑tool): 修复项目开票汇总导出Excel小数精度丢失问题
 3. 测试稳定，生成基线副本：新版本（序号‑迭代号‑xxx.html）保留，复制覆盖不带迭代号基线文件；确认无误后，把 tab 加入 `index.html` 正式壳。
 4. 更新相关文档：
    - 根目录 `README.md` 用户文档：更新工具清单；
-   - `docs/山塘居‑技术开发文档‑README.md`：补充关键技术点；
+   - `docs/00-山塘居‑技术开发文档‑README.md`：补充关键技术点；
    - 工具配套 Readme、PDF 手册放入 `docs/`。
 5. Git 提交：提交完整 HTML 源文件，旧迭代版本文件保留，不做删除。
 
@@ -343,13 +332,3 @@ fix(05‑tool): 修复项目开票汇总导出Excel小数精度丢失问题
 - 📋 制作功能演示视频，用于项目宣发
 - 📋 主动引流，扩大项目曝光
 
----
-
-### 说明
-
-1. GitHub Markdown 锚点规则：
-   - 全部转为小写；
-   - 空格替换为短横 `-`；
-   - 特殊符号直接舍弃；
-2. 点击目录条目即可跳转对应章节；
-3. 如果后续新增 / 修改章节标题，需要同步维护顶部目录的锚点链接。
