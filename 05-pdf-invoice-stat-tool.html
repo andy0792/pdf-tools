@@ -731,25 +731,61 @@
       return Promise.resolve(window.XLSX !== undefined)
     }
 
+    // 单元格样式索引常量：与 buildSummaryStylesXml() 的 cellXfs 顺序一一对应
+    const ST_DEFAULT = 0   // 默认（无边框、无对齐）
+    const ST_TEXT = 6      // 正文文本：左对齐 + 垂直居中 + 细边框
+    const ST_AMT = 8       // 金额：右对齐 + 两位小数 + 垂直居中 + 细边框
+    const ST_PCT = 9       // 占比/税率文本：右对齐 + 垂直居中 + 细边框
+    const ST_TITLE = 4     // 表格名标题：18 号加粗、水平垂直居中
+    const ST_HEAD = 5      // 表头：12 号加粗、水平垂直居中 + 细边框
+    const ST_SEQ = 7       // 序号列：居中 + 垂直居中 + 细边框
+    const ST_SUM = 10      // 明细正文合计行文本：18 号加粗 + 右对齐 + 细边框
+    const ST_SUM_AMT = 11  // 明细正文合计行金额：18 号加粗 + 右对齐 + 两位小数 + 细边框
+    const ST_BOLD_L = 12   // 汇总块标题/表头行：12 号加粗（复用表头字体）+ 左对齐 + 细边框
+    const ST_BOLD_R = 13   // 汇总块表头行金额列：12 号加粗（复用表头字体）+ 右对齐 + 细边框
+    const ROW_H = 24       // 三个 Sheet 统一行高（磅）
+
     /**
-     * 生成最小 OOXML 样式表：索引 0=默认，1=左对齐，2=右对齐，3=右对齐+两位小数金额格式
-     * （SheetJS 社区版导出时不写单元格样式，此处由 JSZip 补丁直接落 styles.xml）
+     * 生成最小 OOXML 样式表（SheetJS 社区版不写单元格样式，由 JSZip 补丁直接落 styles.xml）
+     * 字体：0=11 号常规，1=18 号加粗（表格名标题），2=12 号加粗（表头 + 汇总块标题行），3=18 号加粗（明细正文合计行）
+     * 边框：0=无，1=四边细线
+     * cellXfs：0 默认 / 1 左对齐 / 2 右对齐 / 3 右对齐+两位小数 /
+     *          4 标题 / 5 表头 / 6 文本+边框 / 7 居中+边框 / 8 金额+边框 / 9 右对齐+边框 /
+     *          10-11 明细正文合计行（18 号加粗）/ 12 汇总块加粗左对齐 / 13 汇总块加粗右对齐（12-13 复用字体 2）
      * @returns {string} styles.xml 文本
      */
     function buildSummaryStylesXml() {
+      const thinSide = (tag) => `<${tag} style="thin"><color auto="1"/></${tag}>`
+      const boxBorder = `<border>${thinSide('left')}${thinSide('right')}${thinSide('top')}${thinSide('bottom')}<diagonal/></border>`
+      const align = (extra) => ` applyAlignment="1"><alignment ${extra}/></xf>`
       return [
         '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',
         '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">',
         '<numFmts count="0"/>',
-        '<fonts count="1"><font><sz val="11"/><name val="Calibri"/></font></fonts>',
-        '<fills count="1"><fill><patternFill patternType="none"/></fill></fills>',
-        '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>',
+        '<fonts count="4">',
+        '<font><sz val="11"/><name val="Calibri"/><family val="2"/></font>',
+        '<font><b/><sz val="18"/><name val="Calibri"/><family val="2"/></font>',
+        '<font><b/><sz val="12"/><name val="Calibri"/><family val="2"/></font>',
+        '<font><b/><sz val="18"/><name val="Calibri"/><family val="2"/></font>',
+        '</fonts>',
+        '<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>',
+        '<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border>' + boxBorder + '</borders>',
         '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>',
-        '<cellXfs count="4">',
-        '<xf numFmtId="0" fontId="0" fillId="0" borderId="0"/>',
-        '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf>',
-        '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>',
-        '<xf numFmtId="2" fontId="0" fillId="0" borderId="0" applyNumberFormat="1" applyAlignment="1"><alignment horizontal="right" vertical="center" indent="1"/></xf>',
+        '<cellXfs count="14">',
+        '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>',
+        '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf>',
+        '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>',
+        '<xf numFmtId="2" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyAlignment="1"><alignment horizontal="right" vertical="center" indent="1"/></xf>',
+        '<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"' + align('horizontal="center" vertical="center"'),
+        '<xf numFmtId="0" fontId="2" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1"' + align('horizontal="center" vertical="center"'),
+        '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1"' + align('horizontal="left" vertical="center"'),
+        '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1"' + align('horizontal="center" vertical="center"'),
+        '<xf numFmtId="2" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"' + align('horizontal="right" vertical="center" indent="1"'),
+        '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1"' + align('horizontal="right" vertical="center"'),
+        '<xf numFmtId="0" fontId="3" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1"' + align('horizontal="right" vertical="center"'),
+        '<xf numFmtId="2" fontId="3" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyBorder="1"' + align('horizontal="right" vertical="center" indent="1"'),
+        '<xf numFmtId="0" fontId="2" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1"' + align('horizontal="left" vertical="center"'),
+        '<xf numFmtId="0" fontId="2" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1"' + align('horizontal="right" vertical="center"'),
         '</cellXfs>',
         '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>',
         '</styleSheet>'
@@ -757,7 +793,150 @@
     }
 
     /**
-     * 补丁 workbook.xml：注入 _xlnm.Print_Titles 定义名，实现分页打印时每页重复第 1 行表头
+     * 列序号（0 起）转 Excel 列字母
+     * @param {number} c 列序号，0=A
+     * @returns {string} 列字母
+     */
+    function colLetter(c) {
+      let s = ''
+      let n = c + 1
+      while (n > 0) {
+        const m = (n - 1) % 26
+        s = String.fromCharCode(65 + m) + s
+        n = Math.floor((n - 1) / 26)
+      }
+      return s
+    }
+
+    /**
+     * Excel 列字母转列序号（0 起）
+     * @param {string} letters 列字母，如 "AB"
+     * @returns {number} 列序号
+     */
+    function colIndex(letters) {
+      let n = 0
+      for (let i = 0; i < letters.length; i++) n = n * 26 + (letters.charCodeAt(i) - 64)
+      return n - 1
+    }
+
+    /**
+     * 矩形区域批量登记样式：范围内每个单元格都写入样式映射（含空白单元格）
+     * 目的：合并单元格/留空单元格也要有边框，必须让每个坐标都存在样式记录，由补丁补齐单元格
+     * @param {Object} map 样式映射，键为单元格地址如 "B3"，值为样式索引
+     * @param {number} r1 起始行（0 起）
+     * @param {number} c1 起始列（0 起）
+     * @param {number} r2 结束行（0 起）
+     * @param {number} c2 结束列（0 起）
+     * @param {number|Function} styleOf 固定样式索引，或 (r,c)=>样式索引
+     */
+    /**
+     * 估算单元格文本的显示宽度（按字符计价）：全角/中日韩字符记 2，半角记 1
+     * 用途：把「日期、发票号码、类型」这类定长/短内容列压到刚好放得下的宽度
+     * @param {*} v 单元格内容
+     * @returns {number} 显示宽度（以半角字符为单位）
+     */
+    function displayWidth(v) {
+      let w = 0
+      for (const ch of String(v)) w += /[\u1100-\uFFFF]/.test(ch) ? 2 : 1
+      return w
+    }
+
+    /**
+     * 把指定列宽收敛到「表头与数据区内容里最长的那一个 + 内边距」，只对指定列生效
+     * 目的一：居中对齐的列不再留大片空白，打印时版面更紧凑
+     * 目的二：同时又保证不溢出、不出现 ###（宽度取自实测内容，发票号码位数变化也跟得上）
+     * @param {Array} rows 数据区二维数组（只用于量宽，不写回）
+     * @param {number[]} cols 需要收敛的列序号（0 起）
+     * @param {Object[]} widths 现有列宽数组，元素形如 { wch: 20 }
+     * @param {number} [pad] 左右内边距（半角字符数）
+     * @param {number} [floor] 最小列宽，避免空表时列被压成一条线
+     * @returns {Object[]} 处理后的列宽数组
+     */
+    function shrinkColWidths(rows, cols, widths, pad = 1.2, floor = 5) {
+      cols.forEach((c) => {
+        let need = 0
+        rows.forEach((row) => {
+          const v = row && row[c]
+          if (v !== undefined && v !== null && v !== '') need = Math.max(need, displayWidth(v))
+        })
+        widths[c] = { wch: Math.max(floor, Math.ceil(need + pad)) }
+      })
+      return widths
+    }
+
+    /**
+     * 判断是否整行为空的占位行（汇总块之间的视觉分隔行）
+     * 用途：分隔行只保留行高，不画边框、不参与合并，避免出现一条空表格带
+     * @param {Array} row 行数据
+     * @returns {boolean} 整行无内容时返回 true
+     */
+    function isBlankRow(row) {
+      return !row || !row.some((v) => v !== '' && v !== null && v !== undefined)
+    }
+
+    function fillRectStyle(map, r1, c1, r2, c2, styleOf) {
+      for (let r = r1; r <= r2; r++) {
+        for (let c = c1; c <= c2; c++) {
+          map[colLetter(c) + (r + 1)] = typeof styleOf === 'function' ? styleOf(r, c) : styleOf
+        }
+      }
+    }
+
+    /**
+     * 补丁 worksheet 的 <sheetData>：按样式映射给单元格挂 s 属性，缺失的单元格补成空单元格
+     * 说明：SheetJS 只输出有值的单元格，合并区/空白格里没有 <c> 节点，边框会断线；此处按行补齐
+     * @param {string} xml worksheet XML
+     * @param {Object} cellStyles 样式映射，键为单元格地址如 "B3"，值为样式索引
+     * @returns {string} 补丁后的 XML
+     */
+    function patchGridStyles(xml, cellStyles) {
+      const targets = new Map()   // 行号 -> Map(列序号 -> 样式索引)
+      Object.keys(cellStyles).forEach((addr) => {
+        const m = addr.match(/^([A-Z]+)(\d+)$/)
+        if (!m) return
+        const r = Number(m[2])
+        const c = colIndex(m[1])
+        if (!targets.has(r)) targets.set(r, new Map())
+        targets.get(r).set(c, cellStyles[addr])
+      })
+
+      return xml
+        .replace(/<row\b([^>]*?)\/>/g, '<row$1></row>')   // 自闭合空行统一成成对标签，便于后续处理
+        .replace(/<row\b([^>]*)>([\s\S]*?)<\/row>/g, (full, attrs, inner) => {
+          const rowMatch = attrs.match(/r="(\d+)"/)
+          if (!rowMatch) return full
+          const rowNum = Number(rowMatch[1])
+          const target = targets.get(rowNum)
+          const cells = new Map()   // 列序号 -> { extra: 其余属性, body: 单元格内容 }
+          inner.replace(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g, (m0, a, body) => {
+            const rm = a.match(/r="([A-Z]+)(\d+)"/)
+            if (rm) {
+              const extra = a.replace(/r="[A-Z]+\d+"/, '').replace(/\bs="\d+"/, '').replace(/\s+/g, ' ').trim()
+              cells.set(colIndex(rm[1]), { extra, body: body || '' })
+            }
+            return m0
+          })
+          if (!target && !cells.size) return full
+
+          const cols = Array.from(new Set([...cells.keys(), ...(target ? target.keys() : [])])).sort((a, b) => a - b)
+          const out = cols.map((c) => {
+            const addr = colLetter(c) + rowNum
+            const cell = cells.get(c)
+            const s = target && target.has(c) ? target.get(c) : null
+            const body = cell ? cell.body : ''
+            // 空内容单元格（含 SheetJS 输出的空 <v></v>）只保留样式，去掉空的文本类型与值
+            const isEmpty = !body || /^<v><\/v>$/.test(body.replace(/\s+/g, ''))
+            let extra = cell ? cell.extra : ''
+            if (isEmpty) extra = extra.replace(/t="[^"]*"/g, '').trim()
+            const head = `<c r="${addr}"${s === null ? '' : ` s="${s}"`}${extra ? ' ' + extra : ''}`
+            return isEmpty ? `${head}/>` : `${head}>${body}</c>`
+          }).join('')
+          return `<row${attrs}>${out}</row>`
+        })
+    }
+
+    /**
+     * 补丁 workbook.xml：注入 _xlnm.Print_Titles 定义名，实现分页打印时每页重复前两行（表格名标题 + 表头）
      * 说明：Excel 认的是工作簿级定义名，不是单元格属性；SheetJS 社区版不写此项，故由 JSZip 补丁落盘
      * @param {string} xml 原始 workbook.xml
      * @param {string[]} sheetNames 各 Sheet 名称，顺序须与工作簿中 localSheetId 一致
@@ -765,7 +944,7 @@
      */
     function patchPrintTitles(xml, sheetNames) {
       const defs = sheetNames
-        .map((name, i) => `<definedName name="_xlnm.Print_Titles" localSheetId="${i}">&apos;${name}&apos;!$1:$1</definedName>`)
+        .map((name, i) => `<definedName name="_xlnm.Print_Titles" localSheetId="${i}">&apos;${name}&apos;!$1:$2</definedName>`)
         .join('')
       const block = `<definedNames>${defs}</definedNames>`
       // 已存在定义名块则原地追加，否则紧跟在 </sheets> 之后（符合 OOXML 元素顺序）
@@ -777,18 +956,15 @@
     }
 
     /**
-     * 补丁 Sheet1 工作表 XML：为指定单元格挂对齐/数字格式样式索引，并注入横向 A4、适配页宽、窄页边距打印设置
+     * 补丁工作表 XML：挂单元格样式（含补齐空白单元格以便画全边框），并注入横向 A4、适配页宽、窄页边距打印设置
      * @param {string} xml 原始 worksheet XML
-     * @param {Array<{ref:string, s:number}>} styleRefs 需要设置样式的单元格及其样式索引
+     * @param {Object} cellStyles 样式映射，键为单元格地址如 "B3"，值为样式索引
      * @param {number} [fitWidth=1] 横向打印时压到几页宽：1=一页宽；列数多的明细表可给 2，避免缩得太小
      * @returns {string} 补丁后的 XML
      */
-    function patchSummaryWorksheet(xml, styleRefs, fitWidth) {
+    function patchSummaryWorksheet(xml, cellStyles, fitWidth) {
       const fitW = fitWidth || 1
-      styleRefs.forEach(({ ref, s }) => {
-        const re = new RegExp(`<c r="${ref}"(?=[ >])`)
-        if (re.test(xml)) xml = xml.replace(re, `<c r="${ref}" s="${s}"`)
-      })
+      xml = patchGridStyles(xml, cellStyles)
       // sheetPr 开启 fitToPage，pageSetup 的 fitToWidth 才生效
       if (!/<sheetPr>/.test(xml)) {
         xml = xml.replace(/<worksheet[^>]*>/, `$&<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>`)
@@ -2597,13 +2773,20 @@
       })
 
       // ---- Sheet1：界面主表 + 合计 + 入规说明（汇总块合并居中，适配直接打印） ----
+      // 第 1 行固定为「表格名」标题（合并居中），第 2 行为表头，数据从第 3 行开始
+      const SHEET1_NAME = '汇总与主表'
       const uiHeader = ['序号', '开票日期', '项目名称', '购买方（甲方/业主）', '销售方（乙方）', '金额(含税,元)', '不含税金额(元)', '税额(元)', '发票号码', '类型', '税率构成', '状态']
       const COL_N = uiHeader.length
       const COL_LAST = COL_N - 1
-      const sheet1 = [uiHeader]
+      const HDR_ROW = 1         // 表头所在行（0 起）
+      const DATA_ROW = 2        // 数据起始行（0 起）
+      const ref1 = (r, c) => colLetter(c) + (r + 1)   // 行列为 0 起，单元格地址从 1 起
+      const sheet1 = [[SHEET1_NAME], uiHeader]
+      let seq1 = 0
       list.forEach((inv) => {
+        seq1 += 1
         sheet1.push([
-          sheet1.length, inv.date, inv.project, inv.buyer, inv.seller,
+          seq1, inv.date, inv.project, inv.buyer, inv.seller,
           inv.amountTaxed, inv.amountUntaxed, inv.taxTotal,
           inv.invoiceNo, inv.type,
           rateText(inv.rates), inv.status
@@ -2649,41 +2832,61 @@
       const ws1 = XLSX.utils.aoa_to_sheet(sheet1)
 
       // 列宽：主表各列按内容预留，避免标签/金额被挤压截断
-      ws1['!cols'] = [
-        { wch: 6 }, { wch: 12 }, { wch: 24 }, { wch: 20 }, { wch: 20 }, { wch: 17 },
-        { wch: 18 }, { wch: 19 }, { wch: 20 }, { wch: 8 }, { wch: 14 }, { wch: 10 }
-      ]
+      // 列宽：主表各列按内容预留；序号/开票日期/发票号码/类型 为居中列，收敛到刚好放得下
+      ws1['!cols'] = shrinkColWidths(
+        sheet1.slice(HDR_ROW, DATA_ROW + list.length),   // 从表头行起算，排除第 1 行的表格名标题
+        [0, 1, 8, 9],
+        [
+          { wch: 6 }, { wch: 12 }, { wch: 24 }, { wch: 20 }, { wch: 20 }, { wch: 17 },
+          { wch: 18 }, { wch: 19 }, { wch: 20 }, { wch: 8 }, { wch: 14 }, { wch: 10 }
+        ]
+      )
+      // 行高：全表统一 24 磅（含空白分隔行）
+      ws1['!rows'] = Array.from({ length: sheet1.length }, () => ({ hpt: ROW_H }))
 
-      // 合并单元格：标题跨整行；汇总标签统一 A:H（金额 I 列、占比 J 列各自独立，不再错列）
+      // 合并单元格：第 1 行表格名跨整行；汇总块标题与标签统一 A:H
+      // （标签 A:F 合并、金额 G 列、占比 H 列，整块与上方主表左对齐衔接，边框成一整条不断线）
       const merges = []
-      merges.push({ s: { r: rTotalTitle, c: 0 }, e: { r: rTotalTitle, c: COL_LAST } })
-      merges.push({ s: { r: rNoteTitle, c: 0 }, e: { r: rNoteTitle, c: COL_LAST } })
+      merges.push({ s: { r: 0, c: 0 }, e: { r: 0, c: COL_LAST } })
+      merges.push({ s: { r: rTotalTitle, c: 0 }, e: { r: rTotalTitle, c: COL_PCT } })
+      merges.push({ s: { r: rNoteTitle, c: 0 }, e: { r: rNoteTitle, c: COL_PCT } })
       for (let r = rTaxed; r <= rGrand; r++) {
-        if (r === rTotalTitle || r === rNoteTitle) continue
+        if (r === rTotalTitle || r === rNoteTitle || isBlankRow(sheet1[r])) continue
         merges.push({ s: { r, c: 0 }, e: { r, c: COL_LABEL_END } })
       }
       ws1['!merges'] = merges
 
-      // 收集样式引用（SheetJS 社区版不写单元格样式/打印设置，由后续 JSZip 补丁注入）
-      const ref = (r, c) => XLSX.utils.encode_cell({ r, c })
-      const styleRefs = []
-      // 主表数据区：三列金额统一右对齐 + 两位小数，避免打印时尾数显示不全
-      for (let r = 1; r <= list.length; r++) {
-        ;[5, 6, 7].forEach((c) => styleRefs.push({ ref: ref(r, c), s: 3 }))
-      }
-      styleRefs.push({ ref: ref(rTotalTitle, 0), s: 1 }, { ref: ref(rNoteTitle, 0), s: 1 })  // 标题左对齐
+      // 样式映射（SheetJS 社区版不写单元格样式/打印设置，由后续 JSZip 补丁注入）
+      // 逐矩形登记，空白单元格也会被补出，保证边框整片连续不断线
+      const cellStyles1 = {}
+      fillRectStyle(cellStyles1, 0, 0, 0, COL_LAST, ST_TITLE)                        // 表格名标题
+      fillRectStyle(cellStyles1, HDR_ROW, 0, HDR_ROW, COL_LAST, ST_HEAD)             // 表头
+      fillRectStyle(cellStyles1, DATA_ROW, 0, DATA_ROW + list.length - 1, COL_LAST,  // 主表数据区
+        (r, c) => {
+          if (c === 0) return ST_SEQ                        // 序号：居中
+          if (c === 1) return ST_SEQ                        // 开票日期（B 列）：居中
+          if (c === 9) return ST_SEQ                        // 类型（J 列）：居中
+          if (c === 8) return ST_SEQ                        // 发票号码（I 列）：居中
+          if (c === 11) return ST_SEQ                       // 状态（L 列）：居中
+          if (c >= 5 && c <= 7) return ST_AMT               // 含税 / 不含税 / 税额：右对齐两位小数
+          return ST_TEXT
+        })
+      fillRectStyle(cellStyles1, rTotalTitle, 0, rTotalTitle, COL_PCT, ST_BOLD_L)    // 合计标题行（加粗）
+      fillRectStyle(cellStyles1, rNoteTitle, 0, rNoteTitle, COL_PCT, ST_BOLD_L)      // 入规说明标题行（加粗）
       for (let r = rTaxed; r <= rGrand; r++) {
-        if (r === rTotalTitle || r === rNoteTitle) continue
-        styleRefs.push({ ref: ref(r, 0), s: 1 })            // 标签左对齐
-        styleRefs.push({ ref: ref(r, COL_AMT), s: 3 })      // 金额右对齐 + 两位小数
-        styleRefs.push({ ref: ref(r, COL_PCT), s: 2 })      // 占比右对齐
+        if (r === rTotalTitle || r === rNoteTitle || isBlankRow(sheet1[r])) continue
+        const head1 = r === rRateHead                                                 // 税率/项目 表头行
+        fillRectStyle(cellStyles1, r, 0, r, COL_LABEL_END, head1 ? ST_BOLD_L : ST_TEXT)  // 标签 A:F
+        cellStyles1[ref1(r, COL_AMT)] = head1 ? ST_BOLD_R : ST_AMT                    // 金额 G
+        cellStyles1[ref1(r, COL_PCT)] = head1 ? ST_BOLD_R : ST_PCT                    // 占比 H
       }
 
       // ---- Sheet3：明细模式（表头 + 明细行 + 分列合计 + 汇总说明块） ----
       // 版式与 Sheet1 保持一致：汇总标签 A:F 合并、金额 G 列、占比 H 列
       const detailRows = buildDetailRows(list)
       const detailColN = DETAIL_HEADER.length
-      const sheet3 = [DETAIL_HEADER, ...detailRows]
+      const SHEET3_NAME = '明细模式'
+      const sheet3 = [[SHEET3_NAME], DETAIL_HEADER, ...detailRows]
       const dSumNoTax = round2(detailRows.reduce((s, r) => s + (Number(r[8]) || 0), 0))   // I 列：不含税金额
       const dSumTax = round2(detailRows.reduce((s, r) => s + (Number(r[10]) || 0), 0))    // K 列：税额
       const dSumTaxed = round2(detailRows.reduce((s, r) => s + (Number(r[11]) || 0), 0))  // L 列：价税合计
@@ -2727,44 +2930,97 @@
       const dGrand = sheet3.length - 1
 
       const ws3 = XLSX.utils.aoa_to_sheet(sheet3)
-      ws3['!cols'] = [
-        { wch: 6 }, { wch: 12 }, { wch: 20 }, { wch: 8 }, { wch: 20 }, { wch: 20 },
-        { wch: 24 }, { wch: 26 }, { wch: 18 }, { wch: 8 }, { wch: 16 }, { wch: 16 }
-      ]
+      // 列宽：序号/开票日期/发票号码/类型/税率 为居中列，收敛到刚好放得下（金额列保持加宽以容纳 18 号合计行）
+      ws3['!cols'] = shrinkColWidths(
+        sheet3.slice(HDR_ROW, DATA_ROW + detailRows.length),   // 从表头行起算，排除表格名标题
+        [0, 1, 2, 3, 9],
+        [
+          { wch: 6 }, { wch: 12 }, { wch: 20 }, { wch: 8 }, { wch: 20 }, { wch: 20 },
+          { wch: 24 }, { wch: 26 }, { wch: 21 }, { wch: 8 }, { wch: 20 }, { wch: 22 }
+        ]
+      )
+      // 行高：全表统一 24 磅；正文合计行为 18 号字，单独给 30 磅，否则字被行高压掉一半
+      ws3['!rows'] = Array.from({ length: sheet3.length }, () => ({ hpt: ROW_H }))
+      if (ws3['!rows'][dSumRow]) ws3['!rows'][dSumRow] = { hpt: 30 }
       const merges3 = [
+        // 第 1 行表格名跨整行
+        { s: { r: 0, c: 0 }, e: { r: 0, c: detailColN - 1 } },
         // 两行说明标题：合并 A:H，跨度到占比列，跨列显示不截断
         { s: { r: dTotalTitle, c: 0 }, e: { r: dTotalTitle, c: D_PCT } },
         { s: { r: dNoteTitle, c: 0 }, e: { r: dNoteTitle, c: D_PCT } }
       ]
       // 合计/税率档/合计收入等标签行：合并 A:F，金额仍在 G 列、占比仍在 H 列
       for (let r = dTaxedRow; r <= dGrand; r++) {
-        if (r === dNoteTitle) continue
+        if (r === dNoteTitle || isBlankRow(sheet3[r])) continue
         merges3.push({ s: { r, c: 0 }, e: { r, c: D_LABEL_END } })
       }
       ws3['!merges'] = merges3
 
-      // 明细 Sheet 样式：明细行三列金额右对齐两位小数、税率右对齐；合计行与汇总块同 Sheet1 规则
-      const styleRefs3 = []
-      const ref3 = (r, c) => XLSX.utils.encode_cell({ r, c })
-      for (let r = 1; r <= detailRows.length; r++) {
-        ;[8, 10, 11].forEach((c) => styleRefs3.push({ ref: ref3(r, c), s: 3 }))
-        styleRefs3.push({ ref: ref3(r, 9), s: 2 })
-      }
-      styleRefs3.push({ ref: ref3(dSumRow, 7), s: 2 })
-      ;[8, 10, 11].forEach((c) => styleRefs3.push({ ref: ref3(dSumRow, c), s: 3 }))
-      styleRefs3.push({ ref: ref3(dTotalTitle, 0), s: 1 }, { ref: ref3(dNoteTitle, 0), s: 1 })
+      // 样式映射：标题、表头、明细区、合计行、汇总块逐矩形登记，空白单元格补齐以保证边框连续
+      const ref3 = (r, c) => colLetter(c) + (r + 1)
+      const cellStyles3 = {}
+      fillRectStyle(cellStyles3, 0, 0, 0, detailColN - 1, ST_TITLE)                        // 表格名标题
+      fillRectStyle(cellStyles3, HDR_ROW, 0, HDR_ROW, detailColN - 1, ST_HEAD)             // 表头
+      fillRectStyle(cellStyles3, DATA_ROW, 0, DATA_ROW + detailRows.length - 1, detailColN - 1,   // 明细区
+        (r, c) => {
+          if (c === 0) return ST_SEQ
+          if (c === 1) return ST_SEQ                            // 开票日期：居中
+          if (c === 2) return ST_SEQ                            // 发票号码：居中
+          if (c === 3 || c === 9) return ST_SEQ                 // 类型 / 税率：居中
+          if (c === 8 || c === 10 || c === 11) return ST_AMT    // 不含税金额 / 税额 / 价税合计
+          return ST_TEXT
+        })
+      fillRectStyle(cellStyles3, dSumRow, 0, dSumRow, detailColN - 1,                       // 分列合计行：18 号加粗
+        (r, c) => {
+          if (c === 8 || c === 10 || c === 11) return ST_SUM_AMT
+          if (c === 7) return ST_SUM
+          return ST_SUM
+        })
+      fillRectStyle(cellStyles3, dTotalTitle, 0, dTotalTitle, D_PCT, ST_BOLD_L)            // 合计标题行（加粗）
+      fillRectStyle(cellStyles3, dNoteTitle, 0, dNoteTitle, D_PCT, ST_BOLD_L)              // 入规说明标题行（加粗）
       for (let r = dTaxedRow; r <= dGrand; r++) {
-        if (r === dNoteTitle) continue
-        styleRefs3.push({ ref: ref3(r, 0), s: 1 })
-        styleRefs3.push({ ref: ref3(r, D_AMT), s: 3 })
-        styleRefs3.push({ ref: ref3(r, D_PCT), s: 2 })
+        if (r === dNoteTitle || isBlankRow(sheet3[r])) continue
+        const head3 = r === dRateHead                                                        // 税率/项目 表头行
+        fillRectStyle(cellStyles3, r, 0, r, D_LABEL_END, head3 ? ST_BOLD_L : ST_TEXT)
+        cellStyles3[ref3(r, D_AMT)] = head3 ? ST_BOLD_R : ST_AMT
+        cellStyles3[ref3(r, D_PCT)] = head3 ? ST_BOLD_R : ST_PCT
       }
 
-      const ws2 = XLSX.utils.aoa_to_sheet([MASTER_HEADER, ...buildMasterRows(list)])
+      // ---- Sheet2：主表模式（第 1 行表格名，第 2 行表头，第 3 行起数据） ----
+      const masterRows = buildMasterRows(list)
+      const masterColN = MASTER_HEADER.length
+      const SHEET2_NAME = '主表模式'
+      const ws2 = XLSX.utils.aoa_to_sheet([[SHEET2_NAME], MASTER_HEADER, ...masterRows])
+      ws2['!cols'] = shrinkColWidths(
+        [MASTER_HEADER, ...masterRows],
+        [0, 1, 8, 9],
+        [
+          { wch: 6 }, { wch: 12 }, { wch: 24 }, { wch: 20 }, { wch: 20 }, { wch: 16 },
+          { wch: 16 }, { wch: 14 }, { wch: 22 }, { wch: 8 }, { wch: 14 }, { wch: 14 }, { wch: 10 }
+        ]
+      )
+      ws2['!rows'] = Array.from({ length: masterColN ? masterRows.length + 2 : 0 }, () => ({ hpt: ROW_H }))
+      ws2['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: masterColN - 1 } }]
+
+      const ref2 = (r, c) => colLetter(c) + (r + 1)
+      const cellStyles2 = {}
+      fillRectStyle(cellStyles2, 0, 0, 0, masterColN - 1, ST_TITLE)                       // 表格名标题
+      fillRectStyle(cellStyles2, HDR_ROW, 0, HDR_ROW, masterColN - 1, ST_HEAD)            // 表头
+      fillRectStyle(cellStyles2, DATA_ROW, 0, DATA_ROW + masterRows.length - 1, masterColN - 1,
+        (r, c) => {
+          if (c === 0) return ST_SEQ                        // 序号：居中
+          if (c === 1) return ST_SEQ                        // 开票日期（B 列）：居中
+          if (c === 9) return ST_SEQ                        // 类型（J 列）：居中
+          if (c === 8) return ST_SEQ                        // 发票号码（I 列）：居中
+          if (c === 12) return ST_SEQ                       // 状态（M 列）：居中
+          if (c >= 5 && c <= 7) return ST_AMT               // 含税 / 不含税 / 税额：右对齐两位小数
+          return ST_TEXT
+        })                                                                               // 数据区
+
       const wb = XLSX.utils.book_new()
-      XLSX.utils.book_append_sheet(wb, ws1, '汇总与主表')
-      XLSX.utils.book_append_sheet(wb, ws2, '主表模式')
-      XLSX.utils.book_append_sheet(wb, ws3, '明细模式')
+      XLSX.utils.book_append_sheet(wb, ws1, SHEET1_NAME)
+      XLSX.utils.book_append_sheet(wb, ws2, SHEET2_NAME)
+      XLSX.utils.book_append_sheet(wb, ws3, SHEET3_NAME)
 
       const out = XLSX.write(wb, { bookType: 'xlsx', type: 'array' })
       let blob
@@ -2774,16 +3030,20 @@
           const zip = await JSZip.loadAsync(out)
           const sheetPath = 'xl/worksheets/sheet1.xml'
           let xml = await zip.file(sheetPath).async('string')
-          xml = patchSummaryWorksheet(xml, styleRefs, 1)
+          xml = patchSummaryWorksheet(xml, cellStyles1, 1)
           zip.file(sheetPath, xml)
+          // Sheet2 主表页：同一套标题/表头/边框/行高补丁
+          let xml2 = await zip.file('xl/worksheets/sheet2.xml').async('string')
+          xml2 = patchSummaryWorksheet(xml2, cellStyles2, 1)
+          zip.file('xl/worksheets/sheet2.xml', xml2)
           // Sheet3 明细页：同一套样式与打印补丁，横向 A4 压到一页宽，保证合计行与汇总块同页可见
           let xml3 = await zip.file('xl/worksheets/sheet3.xml').async('string')
-          xml3 = patchSummaryWorksheet(xml3, styleRefs3, 1)
+          xml3 = patchSummaryWorksheet(xml3, cellStyles3, 1)
           zip.file('xl/worksheets/sheet3.xml', xml3)
           zip.file('xl/styles.xml', buildSummaryStylesXml())
-          // 三个 Sheet 均登记重复打印表头（第 1 行），翻页后表头不丢
+          // 三个 Sheet 均登记重复打印表头（第 1~2 行：表格名标题 + 表头），翻页后表头不丢
           const wbXml = await zip.file('xl/workbook.xml').async('string')
-          zip.file('xl/workbook.xml', patchPrintTitles(wbXml, ['汇总与主表', '主表模式', '明细模式']))
+          zip.file('xl/workbook.xml', patchPrintTitles(wbXml, [SHEET1_NAME, SHEET2_NAME, SHEET3_NAME]))
           blob = await zip.generateAsync({ type: 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
         } catch (err) {
           // 补丁失败回退原始工作簿，保证可导出
