@@ -4,8 +4,9 @@
 <head>
   <meta charset="UTF-8">
   <title>PDF 合同台账生成工具</title>
-  <!-- 本地第三方库：SheetJS 负责导出 Excel；离线读取，不做公网回退 -->
+  <!-- 本地第三方库：SheetJS 负责导出 Excel、JSZip 负责给 xlsx 打样式补丁；离线读取，不做公网回退 -->
   <script src="./lib/xlsx.full.min.js"></script>
+  <script src="./lib/jszip.min.js"></script>
   <!-- 原 CDN 引入已停用，仅留档备查，请勿解开注释
   <script src="https://fastly.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
@@ -401,7 +402,7 @@
               <tr>
                 <th style="width:170px">甲方</th>
                 <th style="width:70px">合同数</th>
-                <th>合同清单（对应乙方）</th>
+                <th>项目清单</th>
               </tr>
             </thead>
             <tbody id="statBodyA"></tbody>
@@ -414,7 +415,7 @@
               <tr>
                 <th style="width:170px">乙方</th>
                 <th style="width:70px">接单量</th>
-                <th>合同清单（对应甲方）</th>
+                <th>项目清单</th>
               </tr>
             </thead>
             <tbody id="statBodyB"></tbody>
@@ -685,7 +686,7 @@
     }
 
     /**
-     * 按指定字段聚合台账行，统计合同数量并保留合同清单与对方单位
+     * 按指定字段聚合台账行，统计合同数量并保留项目清单与对方单位
      * @param {('partyA'|'partyB')} field - 分组字段（按甲方或乙方聚合）
      * @param {('partyA'|'partyB')} oppositeField - 清单中附带的对方单位字段
      * @param {string} unknownLabel - 空值分组的显示名
@@ -706,7 +707,7 @@
     }
 
     /**
-     * 填充一张统计表的分组行：分组名、数量、合同清单（合同名 + 对方单位）
+     * 填充一张统计表的分组行：分组名、数量、项目清单（合同名 + 对方单位）
      * @param {HTMLElement} tbody - 表体元素
      * @param {Array} groups - buildGroups 返回的分组数组
      */
@@ -891,8 +892,278 @@
       return !!window.XLSX
     }
 
+    // ========== Excel 版式补丁（SheetJS 社区版不写样式与打印设置，导出后由 JSZip 直接改 OOXML） ==========
+
+    const ROW_H = 24        // 统一行高（磅）
+    const ST_DEF = 0        // 默认（无边框、无对齐）
+    const ST_TITLE = 1      // 表格名标题：18 号加粗 + 居中
+    const ST_HEAD = 2       // 表头：12 号加粗 + 水平/垂直居中 + 细边框
+    const ST_TEXT = 3       // 正文：左对齐 + 垂直居中 + 细边框
+    const ST_CTR = 4        // 正文：居中 + 垂直居中 + 细边框
+    const ST_WRAP = 5       // 长文本：左对齐 + 垂直居中 + 自动换行 + 细边框（不水平居中）
+
+    /**
+     * 生成最小 OOXML 样式表（字体 3 项、边框 2 项、cellXfs 6 项）
+     * @returns {string} styles.xml 文本
+     */
+    function buildLedgerStylesXml() {
+      const side = (tag) => `<${tag} style="thin"><color auto="1"/></${tag}>`
+      const box = `<border>${side('left')}${side('right')}${side('top')}${side('bottom')}<diagonal/></border>`
+      const al = (extra) => ` applyAlignment="1"><alignment ${extra}/></xf>`
+      return [
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',
+        '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">',
+        '<numFmts count="0"/>',
+        '<fonts count="3">',
+        '<font><sz val="11"/><name val="Calibri"/><family val="2"/></font>',
+        '<font><b/><sz val="18"/><name val="Calibri"/><family val="2"/></font>',
+        '<font><b/><sz val="12"/><name val="Calibri"/><family val="2"/></font>',
+        '</fonts>',
+        '<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>',
+        '<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border>' + box + '</borders>',
+        '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>',
+        '<cellXfs count="6">',
+        '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>',
+        '<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"' + al('horizontal="center" vertical="center"'),
+        '<xf numFmtId="0" fontId="2" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1"' + al('horizontal="center" vertical="center"'),
+        '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1"' + al('horizontal="left" vertical="center"'),
+        '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1"' + al('horizontal="center" vertical="center"'),
+        '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1"' + al('horizontal="left" vertical="center" wrapText="1"'),
+        '</cellXfs>',
+        '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>',
+        '</styleSheet>'
+      ].join('')
+    }
+
+    /**
+     * 列序号（0 起）转 Excel 列字母
+     * @param {number} c 列序号，0=A
+     * @returns {string} 列字母
+     */
+    function colLetter(c) {
+      let out = ''
+      let n = c + 1
+      while (n > 0) {
+        const m = (n - 1) % 26
+        out = String.fromCharCode(65 + m) + out
+        n = Math.floor((n - 1) / 26)
+      }
+      return out
+    }
+
+    /**
+     * 列字母转列序号（0 起）
+     * @param {string} letters 列字母，如 "AB"
+     * @returns {number} 列序号
+     */
+    function colIndex(letters) {
+      let n = 0
+      for (const ch of letters) n = n * 26 + (ch.charCodeAt(0) - 64)
+      return n - 1
+    }
+
+    /**
+     * 估算文本显示宽度：全角/中日韩字符记 2，半角记 1
+     * @param {*} v 单元格内容
+     * @returns {number} 显示宽度（半角字符数）
+     */
+    function displayWidth(v) {
+      let w = 0
+      for (const ch of String(v)) w += /[\u1100-\uFFFF]/.test(ch) ? 2 : 1
+      return w
+    }
+
+    /**
+     * 把指定列宽收敛到「表头与数据里最长内容 + 内边距」，只对指定列生效
+     * 目的：短内容列不留大片空白，同时保证不溢出、不出现 ###
+     * @param {Array} rows 数据区二维数组（仅用于量宽）
+     * @param {number[]} cols 需要收敛的列序号
+     * @param {Object[]} widths 现有列宽数组
+     * @param {number} [pad] 内边距（半角字符数）
+     * @param {number} [floor] 最小列宽
+     * @returns {Object[]} 处理后的列宽数组
+     */
+    function shrinkColWidths(rows, cols, widths, pad = 1.2, floor = 5) {
+      cols.forEach((c) => {
+        let need = 0
+        rows.forEach((row) => {
+          const v = row && row[c]
+          if (v !== undefined && v !== null && v !== '') need = Math.max(need, displayWidth(v))
+        })
+        widths[c] = { wch: Math.max(floor, Math.ceil(need + pad)) }
+      })
+      return widths
+    }
+
+    /**
+     * 估算一段文本在指定列宽下折行后的「视觉行数」
+     * 说明：文本里的 \n 是强制换行，每条还要按列宽再折算，两者相加才是真实占用的行数
+     * @param {*} text 单元格文本
+     * @param {number} charsPerLine 单行可容纳的半角字符数
+     * @returns {number} 视觉行数（至少 1）
+     */
+    function estimateWrappedLines(text, charsPerLine) {
+      const cap = Math.max(4, charsPerLine)
+      return String(text == null ? '' : text)
+        .split('\n')
+        .reduce((sum, seg) => sum + Math.max(1, Math.ceil(displayWidth(seg) / cap)), 0) || 1
+    }
+
+    /**
+     * 把空值单元格规范成自闭合样式格，避免 Excel 打开时提示内容修复
+     * @param {string} node 单元格 XML
+     * @returns {string} 规范化后的单元格 XML
+     */
+    function normalizeEmptyCell(node) {
+      if (/<is>/.test(node)) return node
+      if (!/<v\s*\/>|<v><\/v>/.test(node)) return node
+      return node.replace(/\s+t="[^"]*"/, '').replace(/<v\s*\/>|<v><\/v>/, '')
+    }
+
+    /**
+     * 补丁 worksheet 的 <sheetData>：按样式映射给单元格挂 s 属性，缺失单元格补成空样式格
+     * 说明：SheetJS 只输出有值的单元格，合并区/空白格没有 <c> 节点，边框会断线，故按行补齐并按列序重排
+     * @param {string} xml worksheet XML
+     * @param {Object} cellStyles 样式映射，键为单元格地址如 "B3"
+     * @returns {string} 补丁后的 XML
+     */
+    function patchGridStyles(xml, cellStyles) {
+      const byRow = {}
+      Object.keys(cellStyles).forEach((ref) => {
+        const rIdx = Number(ref.replace(/^[A-Z]+/, '')) - 1
+        if (!byRow[rIdx]) byRow[rIdx] = {}
+        byRow[rIdx][ref] = cellStyles[ref]
+      })
+
+      const hit = /<sheetData>([\s\S]*?)<\/sheetData>/.exec(xml)
+      if (!hit) return xml
+
+      let body = hit[1].replace(/<row\b([^>]*)\/>/g, '<row$1></row>')
+      body = body.replace(/<row\b([^>]*)>([\s\S]*?)<\/row>/g, (whole, attrs, inner) => {
+        const rm = /\br="(\d+)"/.exec(attrs)
+        if (!rm) return whole
+        const rowStyles = byRow[Number(rm[1]) - 1]
+        const cellMap = new Map()
+        ;(inner.match(/<c\b[^>]*?(?:\/>|>[\s\S]*?<\/c>)/g) || []).forEach((c) => {
+          const ref = /\br="([A-Z]+\d+)"/.exec(c)
+          if (!ref) return
+          let node = normalizeEmptyCell(c)
+          const want = rowStyles && rowStyles[ref[1]]
+          if (want !== undefined) {
+            node = /\ss="[^"]*"/.test(node)
+              ? node.replace(/\ss="[^"]*"/, ` s="${want}"`)
+              : node.replace(/<c\b/, `<c s="${want}"`)
+          }
+          cellMap.set(ref[1], node)
+        })
+        if (rowStyles) {
+          Object.keys(rowStyles).forEach((ref) => {
+            if (cellMap.has(ref)) return
+            cellMap.set(ref, `<c r="${ref}" s="${rowStyles[ref]}"/>`)
+          })
+        }
+        const ordered = Array.from(cellMap.entries())
+          .sort((a, b) => colIndex(a[0].replace(/\d+$/, '')) - colIndex(b[0].replace(/\d+$/, '')))
+        return `<row${attrs}>${ordered.map((e) => e[1]).join('')}</row>`
+      })
+      return xml.replace(hit[0], '<sheetData>' + body + '</sheetData>')
+    }
+
+    /**
+     * 注入打印版式：缩放适配一页宽 + 横向 A4 + 窄页边距
+     * @param {string} xml worksheet XML
+     * @returns {string} 补丁后的 XML
+     */
+    function patchSheetLayout(xml) {
+      let out = xml
+      if (!/<sheetPr/.test(out)) {
+        out = out.replace(/(<worksheet[^>]*>)/, '$1<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>')
+      }
+      if (!/<pageMargins/.test(out)) {
+        out = out.replace('</worksheet>', '<pageMargins left="0.3" right="0.3" top="0.5" bottom="0.5" header="0.2" footer="0.2"/></worksheet>')
+      }
+      if (!/<pageSetup/.test(out)) {
+        out = out.replace('</worksheet>', '<pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>')
+      }
+      return out
+    }
+
+    /**
+     * 写入定义名 _xlnm.Print_Titles：打印分页时每页重复「标题行 + 表头行」（$1:$2）
+     * @param {string} xml workbook.xml
+     * @param {string[]} sheetNames 工作表名（顺序与定义名 localSheetId 对应）
+     * @returns {string} 补丁后的 XML
+     */
+    function patchPrintTitles(xml, sheetNames) {
+      const names = sheetNames
+        .map((n, i) => `<definedName name="_xlnm.Print_Titles" localSheetId="${i}">&apos;${n}&apos;!$1:$2</definedName>`)
+        .join('')
+      const block = `<definedNames>${names}</definedNames>`
+      if (/<definedNames>[\s\S]*?<\/definedNames>/.test(xml)) {
+        return xml.replace(/<definedNames>[\s\S]*?<\/definedNames>/, block)
+      }
+      return xml.replace('</workbook>', block + '</workbook>')
+    }
+
+    /**
+     * 生成导出文件名：合同归档清单-YYYY.MM.DD.xlsx（日期取导出当天）
+     * @returns {string} 文件名
+     */
+    function buildLedgerFileName() {
+      const d = new Date()
+      const y = d.getFullYear()
+      const m = String(d.getMonth() + 1).padStart(2, '0')
+      const day = String(d.getDate()).padStart(2, '0')
+      return `合同归档清单-${y}.${m}.${day}.xlsx`
+    }
+
+    /**
+     * 触发浏览器下载
+     * @param {Blob} blob 文件内容
+     * @param {string} fileName 文件名
+     */
+    function downloadBlob(blob, fileName) {
+      const a = document.createElement('a')
+      a.href = URL.createObjectURL(blob)
+      a.download = fileName
+      a.click()
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000)
+    }
+
+    /**
+     * 给 xlsx 打样式与打印补丁：styles.xml 整表替换，三个工作表补单元格样式与页面设置，workbook.xml 补重复标题
+     * @param {ArrayBuffer} buf SheetJS 生成的 xlsx 二进制
+     * @param {string[]} sheetNames 工作表名（顺序对应 sheet1..sheetN）
+     * @param {Object[]} styleMaps 每个工作表的样式映射数组
+     * @returns {Promise<Blob>} 补丁后的 xlsx
+     */
+    async function styleLedgerWorkbook(buf, sheetNames, styleMaps) {
+      const zip = await window.JSZip.loadAsync(buf)
+      zip.file('xl/styles.xml', buildLedgerStylesXml())
+      for (let i = 0; i < sheetNames.length; i++) {
+        const path = `xl/worksheets/sheet${i + 1}.xml`
+        const f = zip.file(path)
+        if (!f) continue
+        let xml = await f.async('string')
+        xml = patchGridStyles(xml, styleMaps[i] || {})
+        xml = patchSheetLayout(xml)
+        zip.file(path, xml)
+      }
+      const wbFile = zip.file('xl/workbook.xml')
+      if (wbFile) {
+        const wbXml = await wbFile.async('string')
+        zip.file('xl/workbook.xml', patchPrintTitles(wbXml, sheetNames))
+      }
+      return zip.generateAsync({
+        type: 'blob',
+        mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+      })
+    }
+
     /**
      * 导出单个 Excel（.xlsx）：含「台账明细」「甲方项目统计」「乙方接单统计」三个工作表
+     * 版式：第 1 行表格名（合并居中、18 号加粗）→ 第 2 行表头（12 号加粗、居中）→ 第 3 行起数据；
+     * 台账明细统一行高 24 磅、有内容单元格加细边框；统计表「项目清单」列自动换行并按行数自适应行高
      * 统计分组复用 buildGroups，清单单元格内多条合同以换行分隔
      */
     async function exportXlsx() {
@@ -904,44 +1175,112 @@
         return
       }
 
-      // 工作表一：台账明细
+      // 工作表一：台账明细（第 1 行表格名、第 2 行表头、第 3 行起数据）
+      const NAME_DETAIL = '台账明细'
+      const NAME_A = '甲方项目统计'
+      const NAME_B = '乙方接单统计'
+      const HDR_ROW = 1
+      const DATA_ROW = 2
       const detailHeaders = ['序号', '合同编号', '合同名称', '签订日期', '类型', '存放位置', '备注(合同状态)', '甲方', '乙方', '丙方', '保管期限']
-      const detailAoa = [detailHeaders, ...state.rows.map(r => [
+      const detailColN = detailHeaders.length
+      const detailRows = state.rows.map(r => [
         r.seq, r.contractNo, r.contractName, r.signDate, r.type,
         r.location, r.remark, r.partyA, r.partyB, r.partyC, r.keepTerm
-      ])]
+      ])
+      const detailAoa = [[NAME_DETAIL], detailHeaders, ...detailRows]
 
       // 工作表二、三：甲乙双方统计；清单多条合同用换行拼接
       const groupsA = buildGroups('partyA', 'partyB', '未知甲方')
       const groupsB = buildGroups('partyB', 'partyA', '未知乙方')
       const listText = list => list.map(i => `${i.name}（${i.opp}）`).join('\n')
-      const statAoaA = [
-        ['甲方', '合同数', '合同清单（对应乙方）'],
-        ...groupsA.map(g => [g.key, g.count, listText(g.list)])
-      ]
-      const statAoaB = [
-        ['乙方', '接单量', '合同清单（对应甲方）'],
-        ...groupsB.map(g => [g.key, g.count, listText(g.list)])
-      ]
+      const statAoaA = [[NAME_A], ['甲方', '合同数', '项目清单'],
+        ...groupsA.map(g => [g.key, g.count, listText(g.list)])]
+      const statAoaB = [[NAME_B], ['乙方', '接单量', '项目清单'],
+        ...groupsB.map(g => [g.key, g.count, listText(g.list)])]
 
       const wb = XLSX.utils.book_new()
 
+      // ---- 工作表一 ----
       const wsDetail = XLSX.utils.aoa_to_sheet(detailAoa)
-      wsDetail['!cols'] = [{ wch: 6 }, { wch: 12 }, { wch: 40 }, { wch: 12 }, { wch: 10 }, { wch: 12 }, { wch: 16 }, { wch: 16 }, { wch: 16 }, { wch: 12 }, { wch: 10 }]
-      XLSX.utils.book_append_sheet(wb, wsDetail, '台账明细')
+      // 列宽：序号/合同编号/签订日期/类型/保管期限 为居中列，按内容收敛；其余保持业务需要的宽度
+      wsDetail['!cols'] = shrinkColWidths(
+        detailAoa.slice(HDR_ROW),
+        [0, 1, 3, 4, 10],
+        [{ wch: 6 }, { wch: 12 }, { wch: 40 }, { wch: 12 }, { wch: 10 }, { wch: 12 }, { wch: 16 }, { wch: 26 }, { wch: 26 }, { wch: 12 }, { wch: 10 }]
+      )
+      // 行高：全表统一 24 磅（含标题行与表头行）
+      wsDetail['!rows'] = Array.from({ length: detailAoa.length }, () => ({ hpt: ROW_H }))
+      wsDetail['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: detailColN - 1 } }]
+      const stylesDetail = {}
+      for (let c = 0; c < detailColN; c++) stylesDetail[colLetter(c) + 1] = ST_TITLE
+      for (let c = 0; c < detailColN; c++) stylesDetail[colLetter(c) + (HDR_ROW + 1)] = ST_HEAD
+      detailRows.forEach((row, i) => {
+        const r = DATA_ROW + i
+        for (let c = 0; c < detailColN; c++) {
+          const center = (c === 0 || c === 1 || c === 3 || c === 4 || c === 10)
+          stylesDetail[colLetter(c) + (r + 1)] = center ? ST_CTR : ST_TEXT
+        }
+      })
+      XLSX.utils.book_append_sheet(wb, wsDetail, NAME_DETAIL)
 
-      const wsA = XLSX.utils.aoa_to_sheet(statAoaA)
-      wsA['!cols'] = [{ wch: 20 }, { wch: 8 }, { wch: 60 }]
-      XLSX.utils.book_append_sheet(wb, wsA, '甲方项目统计')
+      // ---- 工作表二、三 ----
+      const buildStatSheet = (aoa, name) => {
+        const STAT_LIST_MIN = 40        // 项目清单列最小列宽（保证短内容也有基本版面）
+        const STAT_LIST_MAX = 115       // 列宽上限：再宽就会挤出 A4 横向可打印区域
+        // 列宽随内容扩展：取「清单里最长的一条」所需宽度，让一条合同尽量排成一行
+        let need = 0
+        aoa.slice(DATA_ROW).forEach((row) => {
+          String(row[2] == null ? '' : row[2]).split('\n').forEach((seg) => {
+            need = Math.max(need, displayWidth(seg))
+          })
+        })
+        const STAT_LIST_W = Math.min(STAT_LIST_MAX, Math.max(STAT_LIST_MIN, need + 2))
+        const CAP = STAT_LIST_W - 2     // 单行实际可容纳字符数（预留内边距）
+        // 首列（甲方/乙方）同样按内容收敛，长单位名不被截断；上限 40 防止挤占清单列
+        let needParty = 0
+        aoa.slice(DATA_ROW).forEach((row) => { needParty = Math.max(needParty, displayWidth(row[0])) })
+        const STAT_PARTY_W = Math.min(40, Math.max(20, needParty + 2))
+        const ws = XLSX.utils.aoa_to_sheet(aoa)
+        ws['!cols'] = [{ wch: STAT_PARTY_W }, { wch: 8 }, { wch: STAT_LIST_W }]
+        // 行高：按实际列宽折算视觉行数，一行一文件时不折行、不多留空白；真放不下才加高
+        ws['!rows'] = aoa.map((row, i) => {
+          if (i < DATA_ROW) return { hpt: ROW_H }
+          const lines = estimateWrappedLines(row[2], CAP)
+          return { hpt: Math.max(ROW_H, lines * 15 + 8) }
+        })
+        ws['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 2 } }]
+        const styles = {}
+        for (let c = 0; c < 3; c++) styles[colLetter(c) + 1] = ST_TITLE
+        for (let c = 0; c < 3; c++) styles[colLetter(c) + (HDR_ROW + 1)] = ST_HEAD
+        aoa.slice(DATA_ROW).forEach((row, i) => {
+          const r = DATA_ROW + i
+          styles['A' + (r + 1)] = ST_TEXT
+          styles['B' + (r + 1)] = ST_CTR
+          styles['C' + (r + 1)] = ST_WRAP
+        })
+        XLSX.utils.book_append_sheet(wb, ws, name)
+        return styles
+      }
+      const stylesA = buildStatSheet(statAoaA, NAME_A)
+      const stylesB = buildStatSheet(statAoaB, NAME_B)
 
-      const wsB = XLSX.utils.aoa_to_sheet(statAoaB)
-      wsB['!cols'] = [{ wch: 20 }, { wch: 8 }, { wch: 60 }]
-      XLSX.utils.book_append_sheet(wb, wsB, '乙方接单统计')
-
-      const now = new Date()
-      const stamp = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`
-      XLSX.writeFile(wb, `合同归档清单-${stamp}.xlsx`)
-      setLog(`✅ 已导出 ${state.rows.length} 条台账及甲乙双方统计（Excel，共 3 个工作表）。`)
+      // ---- 输出：有 JSZip 则打样式补丁，无则退化为无样式导出（不阻断业务） ----
+      const fileName = buildLedgerFileName()
+      if (!window.JSZip) {
+        XLSX.writeFile(wb, fileName)
+        setLog(`⚠️ 未检测到本地 JSZip（./lib/jszip.min.js），已导出无样式版 Excel；如需标题行/边框/打印设置请补齐该文件。共 ${state.rows.length} 条台账。`)
+        return
+      }
+      try {
+        const buf = XLSX.write(wb, { bookType: 'xlsx', type: 'array' })
+        const blob = await styleLedgerWorkbook(buf, [NAME_DETAIL, NAME_A, NAME_B], [stylesDetail, stylesA, stylesB])
+        downloadBlob(blob, fileName)
+        setLog(`✅ 已导出 ${state.rows.length} 条台账及甲乙双方统计（Excel，共 3 个工作表，已应用统一版式）。`)
+      } catch (err) {
+        // 补丁失败不阻断：退化为原始 xlsx，保证业务先拿到数据
+        XLSX.writeFile(wb, fileName)
+        setLog(`⚠️ Excel 样式补丁失败（${err && err.message ? err.message : err}），已导出无样式版。`)
+      }
     }
 
     // ========== 事件绑定 ==========
