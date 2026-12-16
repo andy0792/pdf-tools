@@ -143,12 +143,12 @@ pdf,offline,invoice,audit,browser-tool
 #### 基础格式
 
 ```
-<type>[可选(scope)]: <简短标题，不超过72字符，末尾不加句号>
+<type>: <简短标题，不超过72字符，末尾不加句号>
 
 【可选正文，空一行之后写，解释改动原因、影响范围、注意事项，分条优先】
 ```
 
-#### type 类型对照表（本项目只使用下面这几类）
+#### type 类型对照表
 
 表格
 
@@ -156,36 +156,19 @@ pdf,offline,invoice,audit,browser-tool
 | --- | --- |
 | `feat` | 新增工具、新增功能点 |
 | `fix` | 修复 bug、页面报错、逻辑异常 |
+| `refactor` | 代码重构，无新增功能，无 bug 修复 |
 | `style` | UI 样式调整、CSS 改动；**业务逻辑不变** |
 | `docs` | 修改文档、README、开发说明 |
-| `refactor` | 代码重构，无新增功能，无 bug 修复 |
 | `chore` | 仓库维护杂活：删除系统垃圾文件、修改.gitignore、工程清理 |
 
 > 
-> scope 可选，用来写作用域，例如 `style(shell)` 代表外壳页面 index /index‑dev。
+> 推荐优先级排序：`feat` → `fix` → `refactor` → `style` → `docs` → `chore`
 
-#### 项目真实参考样例（可直接参照仿写）
+---
 
-##### 样例 1：外壳 UI 样式调整（About 面板加宽）
+#### 项目真实参考样例（参照仿写）
 
-```
-style(shell): About正文max-width由660px调整至960px
-
-- 原宽度660px宽屏折行过多，面板展开高度过高
-- index.html、index‑dev.html同步修改，保持两份外壳一致
-- 仅修改.about-panel样式，tab、footer、文案均无改动
-```
-
-##### 样例 2：清理 Windows 系统 desktop.ini 垃圾文件
-
-```
-chore: remove desktop.ini Windows system file
-
-- 删除lib/、docs/下被git跟踪的desktop.ini
-- .gitignore已配置desktop.ini，阻止后续再次提交该系统文件
-```
-
-##### 样例 3：新增正式工具，更新外壳 tab
+##### 样例 1：新增正式工具，更新外壳 tab
 
 ```
 feat: 将发票红冲分拣与重命名加入正式壳index.html
@@ -195,7 +178,37 @@ feat: 将发票红冲分拣与重命名加入正式壳index.html
 - 更新根README工具清单
 ```
 
-##### 样例 4：修改开发技术文档
+##### 样例 2：子工具 bug 修复
+
+```
+fix(05‑tool): 修复项目开票汇总导出Excel小数精度丢失问题
+
+- 修改金额格式化逻辑，避免浮点运算误差
+- 保留旧迭代版本文件，覆盖更新基线副本
+```
+
+##### 样例 3：子工具代码重构（refactor）
+
+```
+refactor(06-invoice): 重构发票分拣解析逻辑，拆分独立解析函数
+
+- 不新增功能、不修复 bug，输出结果行为不变
+- 原大函数拆分为 XML 读取、发票类型判断两段独立函数
+- 增加内部注释，方便后续扩展红冲识别规则
+- UI、文案、导出字段全部保持原样
+```
+
+##### 样例 4：外壳 UI 样式调整（About 面板加宽）
+
+```
+style(shell): About正文max-width由660px调整至960px
+
+- 原宽度660px宽屏折行过多，面板展开高度过高
+- index.html、index‑dev.html同步修改，保持两份外壳一致
+- 仅修改.about-panel样式，tab、footer、文案均无改动
+```
+
+##### 样例 5：修改开发技术文档
 
 ```
 docs: 更新开发文档，补充github仓库配置与commit规范
@@ -204,14 +217,15 @@ docs: 更新开发文档，补充github仓库配置与commit规范
 - 记录Topics、Description、仓库勾选项设置
 ```
 
-##### 样例 5：子工具 bug 修复
+##### 样例 6：清理 Windows 系统 desktop.ini 垃圾文件
 
 ```
-fix(05‑tool): 修复项目开票汇总导出Excel小数精度丢失问题
+chore: remove desktop.ini Windows system file
 
-- 修改金额格式化逻辑，避免浮点运算误差
-- 保留旧迭代版本文件，覆盖更新基线副本
+- 删除lib/、docs/下被git跟踪的desktop.ini
+- .gitignore已配置desktop.ini，阻止后续再次提交该系统文件
 ```
+
 
 ### 3.3 提交实操约束
 
@@ -313,7 +327,7 @@ fix(05‑tool): 修复项目开票汇总导出Excel小数精度丢失问题
 
 ### GitHub 仓库侧配置
 
-- ⏳ About 区域：点击齿轮图标完善仓库简介、标签等基础信息
+- ✅ About 区域：点击齿轮图标完善仓库简介、标签等基础信息
 - 📋 Releases：正式版本打包后，创建 Release，提供打包压缩包下载
 - ✅ Packages：保持关闭，项目不发布软件包
 - 📋 配置 GitHub Pages，提供在线预览地址
