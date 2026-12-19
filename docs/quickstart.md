@@ -17,7 +17,8 @@
 两种方式：
 
 1. **方式 A：下载 Release 发布包（推荐普通用户）**
-前往项目仓库 [Releases](https://github.com/andy0792/pdf‑tools/releases)，下载完整压缩包 `shantangju‑X.Y.Z.zip`。
+前往项目仓库 [Releases](https://github.com/andy0792/pdf‑tools/releases)，下载完整压缩包 `shantangju‑vX.Y.Z.zip`。
+
 2. **方式 B：Git Clone 源码（适合开发者）**
 ```
 git clone https://github.com/andy0792/pdf‑tools.git
@@ -29,7 +30,7 @@ git clone https://github.com/andy0792/pdf‑tools.git
 解压之后目录结构示意：
 
 ```
-shantangju‑xxx/
+shantangju‑vxxx/
 ├─ index.html          # 正式版入口（只包含正式可用工具）
 ├─ index‑dev.html      # 开发版入口（含实验性功能，标题有DEV标记）
 ├─ lib/                # 离线依赖库【不可删除】
