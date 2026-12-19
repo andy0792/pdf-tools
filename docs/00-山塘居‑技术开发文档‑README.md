@@ -361,9 +361,9 @@ chore: remove desktop.ini Windows system file
 
 ### 文档补齐（docs 目录）
 
-- 📋 编写 QuickStart 快速上手文档 `docs/quickstart.md`
+- ✅ 编写 QuickStart 快速上手文档 `docs/quickstart.md`
 - ✅ 开发者文档：`docs/山塘居‑技术开发文档‑README.md`（已完成，带目录锚点跳转）
-- 📋 编写常见问题文档 `docs/faq.md`
+- ✅ 编写常见问题文档 `docs/faq.md`
 
 ### 长期运营规划
 
