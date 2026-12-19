@@ -357,7 +357,7 @@ chore: remove desktop.ini Windows system file
 ### 根目录 README.md 文档建设
 
 - ✅ 文档开头：补充一句话项目介绍 + 项目特点
-- ⏳ 文档底部增加链接导航栏占位（QuickStart、开发者文档、常见问题）；配套文档实体文件尚未创建
+- ✅ 增加【文档导航】章节；`quickstart.md`、`faq.md` 实体文档已补齐，相对路径链接正式启用
 
 ### 文档补齐（docs 目录）
 
