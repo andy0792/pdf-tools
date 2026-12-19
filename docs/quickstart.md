@@ -32,7 +32,7 @@ git clone https://github.com/andy0792/pdf‑tools.git
 ```
 shantangju‑vxxx/
 ├─ index.html          # 正式版入口（只包含正式可用工具）
-├─ index‑dev.html      # 开发版入口（含实验性功能，标题有DEV标记）
+├─ index‑dev.html      # 开发版入口（正式Release版会删除，含实验性功能，标题有DEV标记）
 ├─ lib/                # 离线依赖库【不可删除】
 ├─ docs/               # 文档目录（QuickStart、FAQ、开发文档）
 ├─ 各个工具html文件
