@@ -17,7 +17,7 @@
 两种方式：
 
 1. **方式 A：下载 Release 发布包（推荐普通用户）**
-前往项目仓库 Releases，下载完整压缩包 `shantang居‑vxxx.zip`。
+前往项目仓库 Releases，下载完整压缩包 `shantangju‑vX.Y.Z.zip`。
 2. **方式 B：Git Clone 源码（适合开发者）**
 ```
 git clone https://github.com/andy0792/pdf‑tools.git
