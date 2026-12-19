@@ -7,8 +7,8 @@
 ## 📋 快速上手
 
 > 
-> 山塘居 是一套**完全本地离线**财审网页工具集，所有解析、计算全部在你的浏览器内存完成，**你的文件不会上传到互联网服务器**。
-> ⚠️ 推荐浏览器：**Chrome / Edge（新版）**；不建议使用 IE、旧版 Edge、手机自带浏览器处理大批量、大体积文件。
+> - 山塘居 是一套**完全本地离线**财审网页工具集，所有解析、计算全部在你的浏览器内存完成，**你的文件不会上传到互联网服务器**。
+> - ⚠️ 推荐浏览器：**Chrome / Edge（新版）**；不建议使用 IE、旧版 Edge、手机自带浏览器处理大批量、大体积文件。
 
 ---
 
@@ -17,7 +17,7 @@
 两种方式：
 
 1. **方式 A：下载 Release 发布包（推荐普通用户）**
-前往项目仓库 Releases，下载完整压缩包 `shantangju‑vX.Y.Z.zip`。
+前往项目仓库 [Releases](https://github.com/andy0792/pdf‑tools/releases)，下载完整压缩包 `shantangju‑X.Y.Z.zip`。
 2. **方式 B：Git Clone 源码（适合开发者）**
 ```
 git clone https://github.com/andy0792/pdf‑tools.git

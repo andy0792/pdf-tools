@@ -350,9 +350,9 @@ chore: remove desktop.ini Windows system file
 ### GitHub 仓库侧配置
 
 - ✅ About 区域：点击齿轮图标完善仓库简介、标签等基础信息
-- 📋 Releases：正式版本打包后，创建 Release，提供打包压缩包下载
+- 📋 Releases：正式版本打包后，创建 Release，上传手工打包 `shantangju‑vX.Y.Z.zip` 压缩包，对外提供下载
 - ✅ Packages：保持关闭，项目不发布软件包
-- 📋 配置 GitHub Pages，提供在线预览地址
+- 📋 配置 GitHub Pages，获取在线预览演示地址（仅演示；正式业务建议下载压缩包本地离线运行）
 
 ### 根目录 README.md 文档建设
 
