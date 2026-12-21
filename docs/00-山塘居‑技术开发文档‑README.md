@@ -375,7 +375,7 @@ font-family: system-ui, "Microsoft Yahei", sans-serif;
 - ✅ About 区域：点击齿轮图标完善仓库简介、标签等基础信息
 - ✅ Releases：正式版本打包后，创建 Release，上传手工打包 `shantangju‑vX.Y.Z.zip` 压缩包，对外提供下载
 - ✅ Packages：保持关闭，项目不发布软件包
-- ⏳ 配置 GitHub Pages，获取在线预览演示地址（仅演示；正式处理发票、合同，**强烈建议下载 Release 压缩包，本地电脑离线运行，不要直接在网页处理涉密文件。**）
+- ✅ 配置 GitHub Pages，获取在线预览演示地址 [https://andy0792.github.io/pdf-tools/](https://andy0792.github.io/pdf-tools/)（仅演示；正式处理发票、合同，**强烈建议下载 Release 压缩包，本地电脑离线运行，不要直接在网页处理涉密文件。**）
 
 ### 根目录 README.md 文档建设
 
@@ -385,12 +385,12 @@ font-family: system-ui, "Microsoft Yahei", sans-serif;
 ### 文档补齐（docs 目录）
 
 - ✅ 编写 QuickStart 快速上手文档 `docs/quickstart.md`
-- ✅ 开发者文档：`docs/山塘居‑技术开发文档‑README.md`（已完成，带目录锚点跳转）
+- ✅ 开发者文档：`docs/山塘居‑技术开发文档‑README.md` 
 - ✅ 编写常见问题文档 `docs/faq.md`
 
 ### 长期运营规划
 
-- 📋 制作功能演示视频，用于项目宣发
+- ⏳ 制作功能演示视频，用于项目宣发
 - 📋 主动引流，扩大项目曝光
 
 
