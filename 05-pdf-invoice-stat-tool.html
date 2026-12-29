@@ -629,7 +629,8 @@
     <div class="log-box" id="logBox" style="display:none"></div>
 
     <div class="count-footer">
-      已录入发票：<span class="count-orange" id="countFooter">0</span> 张。
+      已录入发票：<span class="count-orange" id="countFooter">0</span> 张
+      <span> · 本地累计使用：<span class="count-orange" id="useCountFooter">0</span> 次。</span>
     </div>
   </div>
 
@@ -678,7 +679,8 @@
     // 仅持久化这两项配置；发票业务数据仍只存内存，刷新/关闭即清空
     const LS_KEY = {
       targetAmount: 'pdfInvStat.targetAmount',
-      debugMode: 'pdfInvStat.debugMode'
+      debugMode: 'pdfInvStat.debugMode',
+      useCount: 'pdfInvStat.useCount'
     }
     function readLS(key, fallback) {
       try {
@@ -699,7 +701,22 @@
       debugMode: readLS(LS_KEY.debugMode, false) === true  // 调试模式；关闭时隐藏手动录入、调试文本、示例数据及行内调试按钮
     }
 
+    /** 本地累计开票汇总使用次数：挂载时从 localStorage 恢复，报表导出成功后自增并持久化 */
+    let useCount = Number(readLS(LS_KEY.useCount, 0)) || 0
+
+    /**
+     * 本地累计使用次数 +1：仅在汇总报表（Excel / CSV）成功导出后调用；
+     * 持久化失败（隐私模式 / 禁用存储）时静默忽略，不阻断业务
+     * @returns {void}
+     */
+    function bumpUseCount() {
+      useCount += 1
+      writeLS(LS_KEY.useCount, useCount)
+      $('useCountFooter').textContent = useCount
+    }
+
     const $ = (id) => document.getElementById(id)
+    $('useCountFooter').textContent = useCount
     const fileInput = $('fileInput')
     const fileBox = $('fileBox')
     const logBox = $('logBox')
@@ -2838,6 +2855,7 @@
       a.download = mode === 'master' ? '发票主表.csv' : '发票明细展开.csv'
       a.click()
       URL.revokeObjectURL(a.href)
+      bumpUseCount()
     })
 
     // 点击【导出Excel】按钮：一次性导出含 3 个 Sheet 的 .xlsx
@@ -3170,6 +3188,7 @@
       a.download = `项目情况汇总表-${dateStr}.xlsx`
       a.click()
       URL.revokeObjectURL(a.href)
+      bumpUseCount()
     })
 
     // 点击【导出调试文本】按钮：导出全部带debug信息发票的调试内容为txt文件
