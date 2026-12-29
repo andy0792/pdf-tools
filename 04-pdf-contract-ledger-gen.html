@@ -435,6 +435,7 @@
 
     <div class="count-footer">
       已解析合同：<span class="count-orange" id="countFooter">0</span> 份
+      <span> · 本地累计使用：<span class="count-orange" id="useCountFooter">0</span> 次。</span>
     </div>
   </div>
 
@@ -447,6 +448,8 @@
 
     /** localStorage 持久化键名：各可编辑列历史输入词库 */
     const LS_KEY = 'contractToolHistoryV1'
+    /** localStorage 持久化键名：本地累计台账生成次数（仅功能计数，不存业务明细） */
+    const LS_USE_COUNT = 'contractLedgerUseCount'
 
     /**
      * 按 id 取 DOM 元素
@@ -479,6 +482,24 @@
       pendingFiles: [],
       rows: [],
       history: loadHistory()
+    }
+
+    /** 本地累计台账生成次数：挂载时从 localStorage 恢复，Excel 导出成功后自增并持久化 */
+    let useCount = 0
+    try {
+      useCount = parseInt(localStorage.getItem(LS_USE_COUNT), 10) || 0
+    } catch (e) { useCount = 0 }
+    $('useCountFooter').textContent = useCount
+
+    /**
+     * 本地累计使用次数 +1：仅在台账 Excel 成功导出后调用；
+     * 持久化失败（隐私模式 / 禁用存储）时静默忽略，不阻断业务
+     * @returns {void}
+     */
+    function bumpUseCount() {
+      useCount += 1
+      try { localStorage.setItem(LS_USE_COUNT, String(useCount)) } catch (e) { /* 静默忽略 */ }
+      $('useCountFooter').textContent = useCount
     }
 
     /**
@@ -1304,6 +1325,7 @@
       if (!window.JSZip) {
         XLSX.writeFile(wb, fileName)
         setLog(`⚠️ 未检测到本地 JSZip（./lib/jszip.min.js），已导出无样式版 Excel；如需标题行/边框/打印设置请补齐该文件。共 ${state.rows.length} 条台账。`)
+        bumpUseCount()
         return
       }
       try {
@@ -1311,10 +1333,12 @@
         const blob = await styleLedgerWorkbook(buf, [NAME_DETAIL, NAME_A, NAME_B], [stylesDetail, stylesA, stylesB])
         downloadBlob(blob, fileName)
         setLog(`✅ 已导出 ${state.rows.length} 条台账及甲乙双方统计（Excel，共 3 个工作表，已应用统一版式）。`)
+        bumpUseCount()
       } catch (err) {
         // 补丁失败不阻断：退化为原始 xlsx，保证业务先拿到数据
         XLSX.writeFile(wb, fileName)
         setLog(`⚠️ Excel 样式补丁失败（${err && err.message ? err.message : err}），已导出无样式版。`)
+        bumpUseCount()
       }
     }
 
