@@ -16,7 +16,7 @@
       box-sizing: border-box;
       margin: 0;
       padding: 0;
-      font-family: system-ui, "Microsoft Yahei"
+      font-family: system-ui, "Microsoft Yahei", sans-serif;
     }
 
     body {
@@ -1090,6 +1090,38 @@
     }
 
     /**
+     * 补丁工作表 XML：冻结前 N 行，滚动时表格名标题与表头常驻
+     * 说明：SheetJS 社区版不写冻结窗格，故由 JSZip 补丁在 sheetView 内注入 <pane>
+     * 注意：<pane> 必须是 <sheetView> 的第一个子元素，否则 Excel/WPS 会忽略冻结设置
+     * @param {string} xml 原始 worksheet XML
+     * @param {number} rows 冻结行数：2 表示第 1~2 行固定，滚动区域从第 3 行开始
+     * @returns {string} 补丁后的 XML
+     */
+    function patchFreezePane(xml, rows) {
+      const n = Math.max(0, Math.floor(rows || 0))
+      if (!n) return xml
+      const topLeft = `A${n + 1}`
+      const pane = `<pane ySplit="${n}" topLeftCell="${topLeft}" activePane="bottomLeft" state="frozen"/>`
+      const sel = `<selection pane="bottomLeft" activeCell="${topLeft}" sqref="${topLeft}"/>`
+      // 标签名断言 (?=[\s/>])：避免把容器 <sheetViews> 误当成 <sheetView> 匹配
+      // 情形一：sheetView 自闭合，展开后插入 pane + selection
+      if (/<sheetView(?=[\s/>])[^>]*\/>/.test(xml)) {
+        return xml.replace(/<sheetView(?=[\s/>])[^>]*\/>/, (m) => m.replace(/\/>$/, `>${pane}${sel}</sheetView>`))
+      }
+      // 情形二：sheetView 已有子节点，剔除旧 pane/selection 后重新写入，保证 pane 居首
+      if (/<sheetView(?=[\s>])[^>]*>[\s\S]*?<\/sheetView>/.test(xml)) {
+        return xml.replace(/(<sheetView(?=[\s>])[^>]*>)([\s\S]*?)(<\/sheetView>)/, (m, open, inner, close) => {
+          const cleaned = inner.replace(/<pane(?=[\s/>])[\s\S]*?\/>/g, '').replace(/<selection(?=[\s/>])[\s\S]*?\/>/g, '')
+          return `${open}${pane}${sel}${cleaned}${close}`
+        })
+      }
+      // 情形三：整段 sheetViews 缺失，按 OOXML 元素顺序补在 dimension 之后
+      const block = `<sheetViews><sheetView tabSelected="1" workbookViewId="0">${pane}${sel}</sheetView></sheetViews>`
+      if (/<dimension[^>]*\/>/.test(xml)) return xml.replace(/<dimension[^>]*\/>/, (m) => m + block)
+      return xml.replace(/<sheetData/, `${block}<sheetData`)
+    }
+
+    /**
      * 写入定义名 _xlnm.Print_Titles：打印分页时每页重复「标题行 + 表头行」（$1:$2）
      * @param {string} xml workbook.xml
      * @param {string[]} sheetNames 工作表名（顺序与定义名 localSheetId 对应）
@@ -1148,6 +1180,7 @@
         let xml = await f.async('string')
         xml = patchGridStyles(xml, styleMaps[i] || {})
         xml = patchSheetLayout(xml)
+        xml = patchFreezePane(xml, 2)   // 三个工作表统一冻结至第 2 行（表格名标题 + 表头）
         zip.file(path, xml)
       }
       const wbFile = zip.file('xl/workbook.xml')
@@ -1204,6 +1237,7 @@
       // ---- 工作表一 ----
       const wsDetail = XLSX.utils.aoa_to_sheet(detailAoa)
       // 列宽：序号/合同编号/签订日期/类型/保管期限 为居中列，按内容收敛；其余保持业务需要的宽度
+      // 存放位置（F 列）数据单元格样式改为居中，列宽规则不变
       wsDetail['!cols'] = shrinkColWidths(
         detailAoa.slice(HDR_ROW),
         [0, 1, 3, 4, 10],
@@ -1218,7 +1252,7 @@
       detailRows.forEach((row, i) => {
         const r = DATA_ROW + i
         for (let c = 0; c < detailColN; c++) {
-          const center = (c === 0 || c === 1 || c === 3 || c === 4 || c === 10)
+          const center = (c === 0 || c === 1 || c === 3 || c === 4 || c === 5 || c === 10)
           stylesDetail[colLetter(c) + (r + 1)] = center ? ST_CTR : ST_TEXT
         }
       })
