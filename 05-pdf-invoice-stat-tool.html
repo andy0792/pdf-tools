@@ -2539,6 +2539,37 @@
         const md = d.ofdMeta
         extra.push(`OFD 元数据：号码 ${md.invoiceNo || '—'} · 日期 ${md.issueDateCn || '—'} · 不含税 ${md.amountUntaxed || '—'} · 税额 ${md.taxTotal || '—'}`)
       }
+
+      // 字段取值辅助：空字符串/空白显式标记未取到；金额 <=0 视为未取到
+      const missText = (v) => (v == null || String(v).trim() === '') ? '✗ 未取到' : esc(String(v).trim())
+      const missAmt = (v) => (Number(v) > 0) ? fmt(v) : '✗ 未取到'
+
+      // 已提取字段快照：一眼看出哪些字段缺失，不必翻到正文逐段找
+      const snapshot = [
+        `发票号码：${missText(inv.invoiceNo)}`,
+        `开票日期：${missText(inv.date)}`,
+        `购买方：${missText(inv.buyer)}`,
+        `销售方：${missText(inv.seller)}`,
+        `项目：${missText(inv.project)}`,
+        `含税金额：${missAmt(inv.amountTaxed)}`,
+        `不含税金额：${missAmt(inv.amountUntaxed)}`,
+        `税额：${missAmt(inv.taxTotal)}`,
+        `票种：${missText(inv.type)}`,
+        `明细条数：${(inv.detailList || []).length}`
+      ]
+
+      // 金额勾稽：不含税 + 税额 与含税价税合计核对，差额单列
+      const calcNoTax = round2(inv.amountUntaxed + inv.taxTotal)
+      const diff = round2(calcNoTax - inv.amountTaxed)
+      const reconcile = (inv.amountTaxed > 0 || inv.amountUntaxed > 0 || inv.taxTotal > 0)
+        ? `勾稽校验：不含税 ${fmt(inv.amountUntaxed)} + 税额 ${fmt(inv.taxTotal)} = ${fmt(calcNoTax)}；含税 ${fmt(inv.amountTaxed)}；差额 ${fmt(Math.abs(diff))}${Math.abs(diff) < 0.005 ? '（一致）' : '（不一致，需核对）'}`
+        : '勾稽校验：✗ 无金额可校验'
+
+      // 商品明细子表：逐条列出，排查切分行 / 归类失败时直接对照
+      const detailRows = (inv.detailList || []).map((it, i) =>
+        `${i + 1}. ${missText(it.name)}　不含税 ${fmt(it.noTaxAmt)}　税率 ${missText(it.rate)}%　税额 ${fmt(it.taxAmt)}`
+      )
+
       return [
         `文件：${d.file}`,
         `提取行数：${d.lineCount}`,
@@ -2546,14 +2577,22 @@
         `明细解析：${d.itemParse || '—'}`,
         ...extra,
         ``,
-        `===== 视觉行（y 聚类 + x 排序） =====`,
+        `===== ◆ 已提取字段快照 =====`,
+        ...snapshot,
+        reconcile,
+        ``,
+        `===== ◆ 商品明细子表 =====`,
+        detailRows.length ? detailRows.join('\n') : '（空）',
+        ``,
+        `===== A｜视觉行（y 聚类 + x 排序） =====`,
         visual || '（空）',
-        `===== 【清洗后视觉行（用于解析，仅参考）】 =====`,
+        `===== B｜清洗后视觉行（用于解析，仅参考） =====`,
         visualCleanText || '（空）',
-        `===== 全文拼接 =====`,
+        `===== C｜坐标原始行 =====`,
+        raw || '（空）',
+        `===== D｜全文拼接 =====`,
         d.full || '（空）',
-        `===== 坐标原始行 =====`,
-        raw || '（空）'
+        ``
       ].join('\n')
     }
 
@@ -3137,7 +3176,12 @@
     $('btnDebug').addEventListener('click', () => {
       const withDebug = state.invoices.filter((x) => x.debug)
       if (!withDebug.length) { alert('当前没有带调试留痕的发票。'); return }
-      const blocks = withDebug.map((inv) => `====================\n${debugText(inv)}\n`).join('\n')
+      const DIV = '='.repeat(64)
+      const blocks = withDebug.map((inv, idx) => {
+        const d = inv.debug || {}
+        const title = `【${idx + 1}/${withDebug.length}】${inv.sourceFile || d.file || '（无文件名）'}${inv.invoiceNo ? `　发票号码：${inv.invoiceNo}` : ''}　状态：${inv.status || '—'}`
+        return `${DIV}\n${title}\n${DIV}\n${debugText(inv)}`
+      }).join('\n\n')
       const blob = new Blob(['\uFEFF' + blocks], { type: 'text/plain;charset=utf-8' })
       const a = document.createElement('a')
       a.href = URL.createObjectURL(blob)
