@@ -984,15 +984,49 @@
     }
 
     /**
-     * 补丁工作表 XML：挂单元格样式（含补齐空白单元格以便画全边框），并注入横向 A4、适配页宽、窄页边距打印设置
+     * 补丁工作表 XML：冻结前 N 行，横向滚动时表格名标题与表头常驻
+     * 说明：SheetJS 社区版不写冻结窗格，故由 JSZip 补丁在 sheetView 内注入 <pane>
+     * 注意：<pane> 必须是 <sheetView> 的第一个子元素，否则 Excel/WPS 会忽略冻结设置
+     * @param {string} xml 原始 worksheet XML
+     * @param {number} rows 冻结行数：2 表示第 1~2 行固定，滚动区域从第 3 行开始
+     * @returns {string} 补丁后的 XML
+     */
+    function patchFreezePane(xml, rows) {
+      const n = Math.max(0, Math.floor(rows || 0))
+      if (!n) return xml
+      const topLeft = `A${n + 1}`
+      const pane = `<pane ySplit="${n}" topLeftCell="${topLeft}" activePane="bottomLeft" state="frozen"/>`
+      const sel = `<selection pane="bottomLeft" activeCell="${topLeft}" sqref="${topLeft}"/>`
+      // 标签名断言 (?=[\s/>])：避免把容器 <sheetViews> 误当成 <sheetView> 匹配
+      // 情形一：sheetView 自闭合，展开后插入 pane + selection
+      if (/<sheetView(?=[\s/>])[^>]*\/>/.test(xml)) {
+        return xml.replace(/<sheetView(?=[\s/>])[^>]*\/>/, (m) => m.replace(/\/>$/, `>${pane}${sel}</sheetView>`))
+      }
+      // 情形二：sheetView 已有子节点，剔除旧 pane/selection 后重新写入，保证 pane 居首
+      if (/<sheetView(?=[\s>])[^>]*>[\s\S]*?<\/sheetView>/.test(xml)) {
+        return xml.replace(/(<sheetView(?=[\s>])[^>]*>)([\s\S]*?)(<\/sheetView>)/, (m, open, inner, close) => {
+          const cleaned = inner.replace(/<pane(?=[\s/>])[\s\S]*?\/>/g, '').replace(/<selection(?=[\s/>])[\s\S]*?\/>/g, '')
+          return `${open}${pane}${sel}${cleaned}${close}`
+        })
+      }
+      // 情形三：整段 sheetViews 缺失，按 OOXML 元素顺序补在 dimension 之后
+      const block = `<sheetViews><sheetView tabSelected="1" workbookViewId="0">${pane}${sel}</sheetView></sheetViews>`
+      if (/<dimension[^>]*\/>/.test(xml)) return xml.replace(/<dimension[^>]*\/>/, (m) => m + block)
+      return xml.replace(/<sheetData/, `${block}<sheetData`)
+    }
+
+    /**
+     * 补丁工作表 XML：挂单元格样式（含补齐空白单元格以便画全边框），注入冻结窗格，并注入横向 A4、适配页宽、窄页边距打印设置
      * @param {string} xml 原始 worksheet XML
      * @param {Object} cellStyles 样式映射，键为单元格地址如 "B3"，值为样式索引
      * @param {number} [fitWidth=1] 横向打印时压到几页宽：1=一页宽；列数多的明细表可给 2，避免缩得太小
+     * @param {number} [freezeRows=0] 冻结前几行：2=表格名标题 + 表头常驻，滚动从第 3 行起
      * @returns {string} 补丁后的 XML
      */
-    function patchSummaryWorksheet(xml, cellStyles, fitWidth) {
+    function patchSummaryWorksheet(xml, cellStyles, fitWidth, freezeRows) {
       const fitW = fitWidth || 1
       xml = patchGridStyles(xml, cellStyles)
+      xml = patchFreezePane(xml, freezeRows || 0)
       // sheetPr 开启 fitToPage，pageSetup 的 fitToWidth 才生效
       if (!/<sheetPr>/.test(xml)) {
         xml = xml.replace(/<worksheet[^>]*>/, `$&<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>`)
@@ -3068,15 +3102,15 @@
           const zip = await JSZip.loadAsync(out)
           const sheetPath = 'xl/worksheets/sheet1.xml'
           let xml = await zip.file(sheetPath).async('string')
-          xml = patchSummaryWorksheet(xml, cellStyles1, 1)
+          xml = patchSummaryWorksheet(xml, cellStyles1, 1, 2)
           zip.file(sheetPath, xml)
           // Sheet2 主表页：同一套标题/表头/边框/行高补丁
           let xml2 = await zip.file('xl/worksheets/sheet2.xml').async('string')
-          xml2 = patchSummaryWorksheet(xml2, cellStyles2, 1)
+          xml2 = patchSummaryWorksheet(xml2, cellStyles2, 1, 2)
           zip.file('xl/worksheets/sheet2.xml', xml2)
           // Sheet3 明细页：同一套样式与打印补丁，横向 A4 压到一页宽，保证合计行与汇总块同页可见
           let xml3 = await zip.file('xl/worksheets/sheet3.xml').async('string')
-          xml3 = patchSummaryWorksheet(xml3, cellStyles3, 1)
+          xml3 = patchSummaryWorksheet(xml3, cellStyles3, 1, 2)
           zip.file('xl/worksheets/sheet3.xml', xml3)
           zip.file('xl/styles.xml', buildSummaryStylesXml())
           // 三个 Sheet 均登记重复打印表头（第 1~2 行：表格名标题 + 表头），翻页后表头不丢
