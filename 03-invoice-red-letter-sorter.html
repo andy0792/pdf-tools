@@ -74,7 +74,6 @@
     }
 
     /* 步骤标题 */
-
     /* 上传框 *//* 小米橙 #ff6700 */
     .file-box {
       border: 2px dashed #FF6700;
@@ -598,6 +597,7 @@
       已识别发票：<span class="count-orange" id="countFooter">0</span> 张，其中红冲 <span class="count-red"
         id="countRed">0</span> 张<span id="countBeRedWrap" style="display:none">，已被红冲蓝票 <span
           class="count-red" id="countBeRed">0</span> 张</span>
+      <span> · 本地累计分拣：<span class="count-orange" id="useCountFooter">0</span> 次。</span>
     </div>
   </div>
 
@@ -636,6 +636,9 @@
     /** 浏览器是否支持目录选择与写入 */
     const HAS_FSA = typeof window.showDirectoryPicker === 'function'
 
+    /** localStorage 持久化键名：本地累计分拣使用次数（仅功能计数，不存业务明细） */
+    const LS_USE_COUNT = 'invoiceSortUseCount'
+
     /** 全局状态 */
     const state = {
       files: [],      // 待识别文件：{ name, ext, file }
@@ -643,6 +646,24 @@
       flowScan: false, // 核心两步进度：① 已识别
       flowOut: false,  // ② 已输出（打包下载或写盘）
       busy: false      // 识别 / 分拣 / 打包进行中
+    }
+
+    /** 本地累计分拣使用次数：挂载时从 localStorage 恢复，输出成功后自增并持久化 */
+    let useCount = 0
+    try {
+      useCount = parseInt(localStorage.getItem(LS_USE_COUNT), 10) || 0
+    } catch (e) { useCount = 0 }
+    $('useCountFooter').textContent = useCount
+
+    /**
+     * 本地累计使用次数 +1：仅在分拣结果成功输出（写盘或打包 ZIP）后调用；
+     * 持久化失败（隐私模式 / 禁用存储）时静默忽略，不阻断业务
+     * @returns {void}
+     */
+    function bumpUseCount() {
+      useCount += 1
+      try { localStorage.setItem(LS_USE_COUNT, String(useCount)) } catch (e) { /* 静默忽略 */ }
+      $('useCountFooter').textContent = useCount
     }
 
     /**
@@ -1365,6 +1386,7 @@
         logLine(`✅ 分拣完成：正常票 ${copied} 个文件进三格式目录，红冲相关 ${redSaved} 个文件进「红冲发票」（其中被冲销蓝票 ${beRedSaved} 个）。`)
         state.flowOut = true
         syncFlow()
+        bumpUseCount()
         if (failed) logLine(`⚠️ 有 ${failed} 个文件写入失败，请检查是否同名占用或被其他程序打开。`, 'log-warn')
       } catch (e) {
         logLine('执行失败：' + (e && e.message ? e.message : e), 'log-error')
@@ -1467,6 +1489,7 @@
         if (beRedCount) logLine(`ℹ️ 其中被冲销蓝票 ${beRedCount} 个文件，与红字票同放在「红冲发票」。`, 'log-dim')
         state.flowOut = true
         syncFlow()
+        bumpUseCount()
       } catch (e) {
         logLine('打包失败：' + (e && e.message ? e.message : e), 'log-error')
       } finally {
