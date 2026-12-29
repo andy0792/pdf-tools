@@ -765,6 +765,7 @@
       已识别发票：<span class="count-orange" id="countFooter">0</span> 张，其中红冲 <span class="count-red"
         id="countRed">0</span> 张<span id="countBeRedWrap" style="display:none">，已被红冲蓝票 <span
           class="count-red" id="countBeRed">0</span> 张</span>
+      <span> · 本地累计使用：<span class="count-orange" id="useCountFooter">0</span> 次。</span>
     </div>
   </div>
 
@@ -814,6 +815,9 @@
     /** 浏览器是否支持目录选择与写入 */
     const HAS_FSA = typeof window.showDirectoryPicker === 'function'
 
+    /** localStorage 持久化键名：本地累计分拣重命名使用次数（仅功能计数，不存业务明细） */
+    const LS_USE_COUNT = 'invoiceSortRenameUseCount'
+
     /** 全局状态 */
     const state = {
       files: [],           // 待识别文件：{ name, ext, file, handle }
@@ -826,6 +830,24 @@
       flowOut: false,      // ③ 已输出（打包下载或写盘）
       busy: false,         // 归档/打包进行中
       pdfBusy: false       // PDF 解析进行中
+    }
+
+    /** 本地累计分拣重命名使用次数：挂载时从 localStorage 恢复，输出成功后自增并持久化 */
+    let useCount = 0
+    try {
+      useCount = parseInt(localStorage.getItem(LS_USE_COUNT), 10) || 0
+    } catch (e) { useCount = 0 }
+    $('useCountFooter').textContent = useCount
+
+    /**
+     * 本地累计使用次数 +1：仅在分拣结果成功输出（写盘 / 打包 ZIP / 导出改名映射 JSON）后调用；
+     * 持久化失败（隐私模式 / 禁用存储）时静默忽略，不阻断业务
+     * @returns {void}
+     */
+    function bumpUseCount() {
+      useCount += 1
+      try { localStorage.setItem(LS_USE_COUNT, String(useCount)) } catch (e) { /* 静默忽略 */ }
+      $('useCountFooter').textContent = useCount
     }
 
     /**
@@ -1745,6 +1767,7 @@
         logLine(`✅ 归档完成：复制并改名文件 ${copied} 个（其中改名 ${renamed} 个），红冲票 ${marked} 个，被冲销蓝票 ${beRedSaved} 个。`)
         state.flowOut = true
         syncFlow()
+        bumpUseCount()
         if (failed) logLine(`⚠️ 有 ${failed} 个文件处理失败，请检查是否同名占用或被其他程序打开。`, 'log-warn')
         if (state.jsonMap) {
           const miss = state.invoices.filter(i => !i.red && !(state.jsonMap.get(i.no) || state.jsonMap.get(i.base)))
@@ -1853,6 +1876,7 @@
         if (beRedCount) logLine(`ℹ️ 其中被冲销蓝票 ${beRedCount} 个文件，已加「${beRedPrefix}」前缀放入「红冲发票」。`, 'log-dim')
         state.flowOut = true
         syncFlow()
+        bumpUseCount()
       } catch (e) {
         logLine('打包失败：' + (e && e.message ? e.message : e), 'log-error')
       } finally {
@@ -2208,6 +2232,7 @@
       const blob = new Blob([JSON.stringify(arr, null, 2)], { type: 'application/json;charset=utf-8' })
       download(blob, `发票改名映射-${stampToday()}.json`)
       logLine(`✅ 已导出 ${arr.length} 条映射（发票号码 + 原文件名 + 新名称）。`)
+      bumpUseCount()
       const skip = state.pdfRows.length - arr.length
       if (skip) logLine(`ℹ️ 有 ${skip} 个 PDF 没取到发票号码，未写入映射（无号码无法参与改名）。`, 'log-dim')
     }
